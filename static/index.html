@@ -2853,6 +2853,43 @@
         <div class="config-head">
           <div class="config-head-icon">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="2" y1="12" x2="22" y2="12"></line>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+          </div>
+          <div class="config-head-text">
+            <div class="config-head-title" data-i18n="config.zona.titulo">ZonaLeros</div>
+            <div class="config-head-sub" data-i18n="config.zona.nota">Servidores que se extraen y descargan de zona-leros.com, en orden de prioridad. Sin marcar ninguno se usan todos. Con la descarga automática, al extraer enlaces se encolan solos: juegos y películas de una vez, y en series después de elegir temporadas y capítulos.</div>
+          </div>
+        </div>
+        <div class="config-row">
+          <div class="config-row-label" data-i18n="config.zona.servidores">Servidores (el orden de la lista es la prioridad)</div>
+          <div class="config-row-control">
+            <div id="config-zona-servidores" style="display:flex; flex-wrap:wrap; gap:8px 14px;"></div>
+          </div>
+        </div>
+        <div class="config-row">
+          <div class="config-row-label" data-i18n="config.zona.auto">Descarga automática al extraer enlaces de ZonaLeros</div>
+          <div class="config-row-control" style="flex:0 0 auto;">
+            <label class="switch">
+              <input type="checkbox" id="config-zona-auto" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="config-row">
+          <div class="config-row-label">&nbsp;</div>
+          <div class="config-row-control">
+            <span id="config-zona-estado" class="config-status" style="flex:1;"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="config-card">
+        <div class="config-head">
+          <div class="config-head-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
               <polyline points="15 3 21 3 21 9"></polyline>
               <line x1="10" y1="14" x2="21" y2="3"></line>
@@ -3510,6 +3547,13 @@
       "config.update.lista": "Actualización v{v} lista para instalar.",
       "config.update.error": "No se pudo buscar actualizaciones.",
       "config.update.solo_app": "Solo disponible en la aplicación de escritorio.",
+      "config.zona.titulo": "ZonaLeros",
+      "config.zona.nota": "Servidores que se extraen y descargan de zona-leros.com, en orden de prioridad. Sin marcar ninguno se usan todos. Con la descarga automática, al extraer enlaces se encolan solos: juegos y películas de una vez, y en series después de elegir temporadas y capítulos.",
+      "config.zona.servidores": "Servidores (el orden de la lista es la prioridad)",
+      "config.zona.auto": "Descarga automática al extraer enlaces de ZonaLeros",
+      "config.zona.estado": "Descarga automática: activada · {n} servidores elegidos",
+      "config.zona.estado.off": "Descarga automática: desactivada · {n} servidores elegidos",
+      "config.zona.estado.error": "No se pudo guardar la configuración de ZonaLeros: {msg}",
       "config.drive.titulo": "Google Drive",
       "config.drive.nota": "Sube los archivos descargados a tu Google Drive en vez de (o además de) dejarlos en disco.",
       "config.drive.client_id": "Client ID (Google Cloud)",
@@ -3712,6 +3756,8 @@
       "enlaces.recomendado.title": "Servidor recomendado",
       "enlaces.descargar_todo": "Descargar todo {servidor} ({n})",
       "enlaces.descargar_temporada": "Descargar toda la temporada ({n})",
+      "enlaces.auto_banner": "Descarga automática: {n} archivos en cola. Se descomprimirán solos al terminar.",
+      "enlaces.auto_error": "Descarga automática no pudo encolar (revise el registro).",
       "enlaces.n_episodios": "{n} episodios de esta serie",
       "enlaces.parte": "Parte {n}",
       "enlaces.parte_de": "Parte {n} de {total}",
@@ -3820,6 +3866,13 @@
       "config.update.lista": "Update v{v} ready to install.",
       "config.update.error": "Could not check for updates.",
       "config.update.solo_app": "Only available in the desktop app.",
+      "config.zona.titulo": "ZonaLeros",
+      "config.zona.nota": "Servers extracted and downloaded from zona-leros.com, in priority order. If none is checked, all are used. With automatic download, extracted links are queued on their own: games and movies in one go, and for series after choosing seasons and episodes.",
+      "config.zona.servidores": "Servers (list order is the priority)",
+      "config.zona.auto": "Automatic download when extracting ZonaLeros links",
+      "config.zona.estado": "Automatic download: on · {n} servers selected",
+      "config.zona.estado.off": "Automatic download: off · {n} servers selected",
+      "config.zona.estado.error": "Could not save ZonaLeros settings: {msg}",
       "config.drive.titulo": "Google Drive",
       "config.drive.nota": "Upload downloaded files to your Google Drive instead of (or in addition to) keeping them on disk.",
       "config.drive.client_id": "Client ID (Google Cloud)",
@@ -4022,6 +4075,8 @@
       "enlaces.recomendado.title": "Recommended server",
       "enlaces.descargar_todo": "Download all {servidor} ({n})",
       "enlaces.descargar_temporada": "Download entire season ({n})",
+      "enlaces.auto_banner": "Automatic download: {n} files queued. They will be extracted on their own when finished.",
+      "enlaces.auto_error": "Automatic download could not queue (check the log).",
       "enlaces.n_episodios": "{n} episodes of this series",
       "enlaces.parte": "Part {n}",
       "enlaces.parte_de": "Part {n} of {total}",
@@ -4779,6 +4834,7 @@
 
   let datosEnlacesActuales = null;
   let extrayendoVivo = false;   // lista parcial mostrada mientras extrae
+  let autoEncoladosActuales = 0; // enlaces encolados por la descarga automática de ZonaLeros
   let urlEnlacesOrigen = "";
   let vistaModoCompacto = true;
   let servidorFiltroActivo = "todos";
@@ -4904,6 +4960,10 @@
       d.servidores = ordenarServidores(d.servidores);
     }
     datosEnlacesActuales = d;
+    autoEncoladosActuales = (d && typeof d.auto_encolados === "number") ? d.auto_encolados : 0;
+    // la descarga automática de ZonaLeros encoló en el backend: refrescar la
+    // cola para que las tarjetas nuevas aparezcan ya en el panel principal
+    if (autoEncoladosActuales > 0) refrescar();
     // un resultado fusionado (reintento) conserva lo que el usuario ya
     // había desmarcado del resultado anterior
     if (!vivo && !conservarSel) enlacesDesmarcados = new Set();
@@ -4943,6 +5003,27 @@
     return grupos;
   }
 
+  // markup del banner de episodios fallidos con su botón Reintentar. Se usa
+  // en el render normal (algunos episodios fallaron) y en el caso "todos
+  // fallaron" (resultado sin servidores), para que el usuario nunca se
+  // quede atascado sin forma de reintentar.
+  function _htmlBannerFallidos(fallidos) {
+    const nombresFallidos = fallidos.map(x => x.label || "episodio").join(", ");
+    return `
+        <div class="error-banner" style="margin:10px 0;">
+          <span>${escapeHtml(t("enlaces.episodios_fallidos", { n: fallidos.length }))}</span>
+          <span style="opacity:.8;">${escapeHtml(nombresFallidos)}</span>
+          <button class="btn btn-secondary btn-sm" style="margin-left:auto; flex-shrink:0;" title="${escapeHtml(t("enlaces.reintentar_fallidos.title"))}" onclick="reintentarFallidos()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+            </svg>
+            <span>${escapeHtml(t("enlaces.reintentar_fallidos", { n: fallidos.length }))}</span>
+          </button>
+        </div>
+      `;
+  }
+
   function renderizarPanelEnlaces() {
     const panel = $("#panel-enlaces");
     if (!datosEnlacesActuales) return;
@@ -4953,6 +5034,16 @@
     const servidores = (d.servidores || []).map((s, i) => Object.assign({}, s, { __idx: i }));
 
     if (!servidores.length) {
+      // una selección donde TODOS los episodios fallaron llega sin
+      // servidores pero con la lista de fallidos: pintar el banner con el
+      // botón Reintentar para que el usuario pueda volver a intentarlo
+      const soloFallidos = Array.isArray(d.episodios_fallidos)
+        ? d.episodios_fallidos.filter(Boolean) : [];
+      if (soloFallidos.length) {
+        panel.innerHTML = _htmlBannerFallidos(soloFallidos) +
+          `<div class="error-banner">${t("enlaces.sin.servidores")}</div>`;
+        return;
+      }
       panel.innerHTML = `<div class="error-banner">${t("enlaces.sin.servidores")}</div>`;
       return;
     }
@@ -4965,6 +5056,18 @@
         <div class="links-live-banner">
           <span class="live-dot"></span>
           <span>${t("enlaces.vivo", { n: nRes, total: nTot })}</span>
+        </div>
+      `;
+    }
+    // descarga automática de ZonaLeros: el backend ya encoló (auto_encolados
+    // viene en la respuesta); se avisa aquí sin que el usuario toque nada
+    if (!extrayendoVivo && autoEncoladosActuales > 0) {
+      bannerVivo += `
+        <div class="links-live-banner" style="border-color:rgba(34,197,94,.45); background:rgba(34,197,94,.10);">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:#22c55e;">
+            <path d="M20 6L9 17l-5-5"></path>
+          </svg>
+          <span>${escapeHtml(t("enlaces.auto_banner", { n: autoEncoladosActuales }))}</span>
         </div>
       `;
     }
@@ -5063,20 +5166,7 @@
 
     const fallidos = Array.isArray(d.episodios_fallidos) ? d.episodios_fallidos : [];
     if (fallidos.length) {
-      const nombresFallidos = fallidos.map(x => x.label || "episodio").join(", ");
-      html += `
-        <div class="error-banner" style="margin:10px 0;">
-          <span>${escapeHtml(t("enlaces.episodios_fallidos", { n: fallidos.length }))}</span>
-          <span style="opacity:.8;">${escapeHtml(nombresFallidos)}</span>
-          <button class="btn btn-secondary btn-sm" style="margin-left:auto; flex-shrink:0;" title="${escapeHtml(t("enlaces.reintentar_fallidos.title"))}" onclick="reintentarFallidos()">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="23 4 23 10 17 10"></polyline>
-              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-            </svg>
-            <span>${escapeHtml(t("enlaces.reintentar_fallidos", { n: fallidos.length }))}</span>
-          </button>
-        </div>
-      `;
+      html += _htmlBannerFallidos(fallidos);
     }
 
     // Accordions: una tarjeta por hoster con TODOS sus episodios juntos y
@@ -5357,13 +5447,18 @@
   // Reintenta SOLO los episodios que fallaron en la última extracción y
   // SUMA el resultado al panel actual (no lo reemplaza): los servidores
   // nuevos entran en sus tarjetas por hoster y los que vuelven a fallar
-  // siguen en el banner con el botón para otra pasada.
+  // siguen en el banner con el botón para otra pasada. Con guarda de
+  // reentrada (dobles clics) y, si el reintento falla (red, backend), el
+  // panel se restaura tal como estaba en vez de borrarse.
+  let reintentandoFallidos = false;   // evita reintentos solapados
+
   async function reintentarFallidos() {
-    if (!datosEnlacesActuales) return;
+    if (reintentandoFallidos || !datosEnlacesActuales) return;
     const fallidos = Array.isArray(datosEnlacesActuales.episodios_fallidos)
       ? datosEnlacesActuales.episodios_fallidos : [];
     const urls = fallidos.map(f => f.url).filter(Boolean);
     if (!urls.length) return;
+    reintentandoFallidos = true;
     const previo = datosEnlacesActuales;
     // el panel queda COMO ESTÁ mientras reintenta: el primer parcial que
     // llega fusiona los nuevos servidores con los anteriores, en vivo
@@ -5374,8 +5469,13 @@
         body: JSON.stringify({ url: urls[0], seleccion: { urls, servidores: [] } })
       });
       const d = await r.json();
-      if (d.error) { panel.innerHTML = `<div class="error-banner">${escapeHtml(d.error)}</div>`; return; }
-      if (!d.tarea) { panel.innerHTML = `<div class="error-banner">${t("enlaces.respuesta")}</div>`; return; }
+      if (d.error || !d.tarea) {
+        // un fallo al lanzar el reintento NO borra lo ya extraído
+        extrayendoVivo = false;
+        renderizarPanelEnlaces();
+        alert(t("error.generico", { msg: d.error || t("enlaces.respuesta") }));
+        return;
+      }
       while (true) {
         await new Promise(res => setTimeout(res, 1500));
         const rr = await fetch("/api/enlaces/estado?tarea=" + encodeURIComponent(d.tarea));
@@ -5387,13 +5487,22 @@
           if (e.resultado && !e.resultado.error) {
             mostrarEnlaces(_fusionarReintento(previo, e.resultado, urls), false, true);
           } else {
-            panel.innerHTML = `<div class="error-banner">${escapeHtml((e.resultado || {}).error || t("enlaces.sinresultados"))}</div>`;
+            // el reintento en sí falló: conservar lo ya extraído (y el
+            // banner con el botón para volver a intentar)
+            extrayendoVivo = false;
+            renderizarPanelEnlaces();
+            alert(t("error.generico", { msg: (e.resultado || {}).error || t("enlaces.sinresultados") }));
           }
           break;
         }
       }
     } catch (e) {
-      panel.innerHTML = `<div class="error-banner">${escapeHtml(e.message)}</div>`;
+      // corte de red al reintentar: restaurar el panel tal como estaba
+      extrayendoVivo = false;
+      renderizarPanelEnlaces();
+      alert(t("error.generico", { msg: e.message }));
+    } finally {
+      reintentandoFallidos = false;
     }
   }
 
@@ -5443,6 +5552,9 @@
     $, escapeHtml, t,
     document: window.document,
     mostrarEnlaces, verEnlaces,
+    // servidores marcados en Configuración → ZonaLeros: pre-marcan las
+    // casillas del panel de selección de series (vacío = sin preselección)
+    servidoresPreconfig: () => zonaSeleccionActual,
   });
   const renderAnalisisEnlaces = Seleccion.renderAnalisisEnlaces;
   const cancelarAnalisisEnlaces = Seleccion.cancelarAnalisisEnlaces;
@@ -5868,6 +5980,7 @@
   function abrirConfig() {
     $("#config-panel").style.display = "flex";
     cargarSesiones();
+    cargarConfig();   // re-sincroniza (incluye la tarjeta ZonaLeros)
     // reflejar el estado actual del actualizador en el texto del botón
     if (estadoActualizacionActual && $("#txt-estado-update")) {
       actualizarUIActualizacion(estadoActualizacionActual);
@@ -5997,9 +6110,87 @@
       if (d.drive_subir_auto != null) $("#drive-subir-auto").checked = !!d.drive_subir_auto;
       if (d.drive_modo) $("#drive-modo").value = d.drive_modo;
       if (d.drive) actualizarEstadoDrive(d.drive);
+      actualizarZonaConfig(d);
       mdSelectsActualizar();   // reflejar el límite guardado en el select custom
     } catch (e) {}
   }
+
+  // ------------------------------------------- Config ZonaLeros (servidores)
+  // Casillas de servidores (el orden de la lista = prioridad de la descarga
+  // automática) y switch de descarga automática. Se guardan vía /api/config.
+  let zonaHosters = [];            // lista canónica que manda el backend
+  let zonaSeleccionActual = [];    // última selección conocida
+  let zonaConfigRecibida = false;  // ¿ya llegó /api/config con la selección?
+  function zonaEstadoTexto(n, auto) {
+    return auto ? t("config.zona.estado", { n }) : t("config.zona.estado.off", { n });
+  }
+  function pintarZonaHosters(seleccionados) {
+    zonaSeleccionActual = seleccionados || [];
+    const cont = $("#config-zona-servidores");
+    if (!cont || !zonaHosters.length) return;
+    const sel = new Set(zonaSeleccionActual.map(s => String(s).toLowerCase()));
+    cont.innerHTML = zonaHosters.map(h => `
+      <label style="font-size:12px; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+        <input type="checkbox" class="config-zona-host" value="${escapeHtml(h)}" ${sel.has(h.toLowerCase()) ? "checked" : ""}> ${escapeHtml(h)}
+      </label>`).join("");
+    cont.querySelectorAll(".config-zona-host").forEach(cb => {
+      cb.addEventListener("change", guardarZonaConfig);
+    });
+  }
+  async function guardarZonaConfig() {
+    const cont = $("#config-zona-servidores");
+    if (!cont) return;
+    const elegidos = [...cont.querySelectorAll(".config-zona-host:checked")].map(x => x.value);
+    const autoCb = $("#config-zona-auto");
+    const auto = !!(autoCb && autoCb.checked);
+    const estado = $("#config-zona-estado");
+    try {
+      const r = await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ zonaleros_servidores: elegidos, zonaleros_auto: auto })
+      });
+      const d = await r.json();
+      if (estado) estado.textContent = (d && d.ok)
+        ? zonaEstadoTexto((d.zonaleros_servidores || []).length, !!d.zonaleros_auto)
+        : t("config.zona.estado.error", { msg: (d && d.error) || "?" });
+    } catch (e) {
+      if (estado) estado.textContent = t("config.zona.estado.error", { msg: e.message });
+    }
+  }
+  function actualizarZonaConfig(d) {
+    if (!d) return;
+    zonaConfigRecibida = true;
+    pintarZonaHosters(d.zonaleros_servidores || []);
+    const auto = $("#config-zona-auto");
+    if (auto) {
+      auto.checked = !!d.zonaleros_auto;
+      if (!auto.__zonaWired) {
+        auto.__zonaWired = true;
+        auto.addEventListener("change", guardarZonaConfig);
+      }
+    }
+    const estado = $("#config-zona-estado");
+    if (estado && !estado.textContent) {
+      estado.textContent = zonaEstadoTexto((d.zonaleros_servidores || []).length, !!d.zonaleros_auto);
+    }
+  }
+  (async () => {
+    try {
+      const r = await fetch("/api/zonaleros/hosters");
+      const d = await r.json();
+      if (d && Array.isArray(d.hosters)) {
+        zonaHosters = d.hosters;
+        // si /api/config todavía no llegó, este endpoint trae la selección
+        // vigente: úsala para que las casillas reflejen lo guardado. Si ya
+        // llegó, no tocar (misma fuente, pero evitar pisar un repintado).
+        if (!zonaConfigRecibida && Array.isArray(d.seleccionados)) {
+          zonaSeleccionActual = d.seleccionados;
+        }
+        pintarZonaHosters(zonaSeleccionActual);
+      }
+    } catch (e) {}
+  })();
 
   $("#config-limite").onchange = async () => {
     const v = Math.max(0, parseInt($("#config-limite").value) || 0);

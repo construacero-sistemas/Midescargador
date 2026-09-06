@@ -1,8 +1,8 @@
 @echo off
 rem ============================================================================
-rem  Ejecutar las pruebas del filtro de selección (temporada + servidor).
+rem  Ejecutar las pruebas del proyecto.
 rem    - backend : python -m unittest discover -s tests
-rem    - frontend: node test_frontend/seleccion.test.js (jsdom)
+rem    - frontend: node test_frontend/*.test.js (jsdom)
 rem  Si alguna falla, termina con código de error != 0.
 rem ============================================================================
 setlocal
@@ -32,6 +32,30 @@ node seleccion.test.js
 if errorlevel 1 (
     echo.
     echo [ERROR] Fallaron pruebas del frontend.
+    exit /b 1
+)
+node zona_auto.test.js
+if errorlevel 1 (
+    echo.
+    echo [ERROR] Fallaron pruebas del frontend (zona_auto).
+    exit /b 1
+)
+node zona_config.test.js
+if errorlevel 1 (
+    echo.
+    echo [ERROR] Fallaron pruebas del frontend (zona_config).
+    exit /b 1
+)
+node reintentar.test.js
+if errorlevel 1 (
+    echo.
+    echo [ERROR] Fallaron pruebas del frontend (reintentar).
+    exit /b 1
+)
+node preseleccion.test.js
+if errorlevel 1 (
+    echo.
+    echo [ERROR] Fallaron pruebas del frontend (preseleccion).
     exit /b 1
 )
 

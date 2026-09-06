@@ -16,6 +16,8 @@
  *   - ctx.alert        : alert (alta => window.alert)
  *   - ctx.mostrarEnlaces: (datos, parcial?) -> void (renderiza el panel final)
  *   - ctx.verEnlaces    : () -> void (extracción normal, ZonaLeros)
+ *   - ctx.servidoresPreconfig : () -> [string] servidores marcados en la
+ *       configuración de ZonaLeros (opcional; vacío = sin preselección)
  */
 (function (global, factory) {
   if (typeof module === "object" && module.exports) {
@@ -38,6 +40,11 @@
     const alert = ctx.alert || (typeof window !== "undefined" ? window.alert : function () {});
     const verEnlaces = ctx.verEnlaces || function () {};
     const mostrarEnlaces = ctx.mostrarEnlaces || function () {};
+    // servidores marcados en la configuración de ZonaLeros (para pre-marcar
+    // las casillas del panel). Se consulta en cada render, así el panel
+    // siempre refleja la config VIGENTE al momento de analizar la serie.
+    const servidoresPreconfig = (typeof ctx.servidoresPreconfig === "function")
+      ? ctx.servidoresPreconfig : function () { return []; };
 
     let tareaAnalisisEnlaces = null;
     let datosAnalisisEnlaces = null;
@@ -58,11 +65,21 @@
       // el catálogo). Si aún no están detectados, no se pintan casillas: filtro
       // desactivado equivale a "todos los servidores".
       const servidoresPosibles = (d.servidores_posibles && d.servidores_posibles.length) ? d.servidores_posibles : [];
+      // pre-selección desde la configuración de ZonaLeros: los servidores
+      // marcados ahí quedan tildados al pintar el panel (comparación sin
+      // mayúsculas, igual que el backend aplica el filtro). Si la config no
+      // marca ninguno, ninguna casilla sale marcada: "sin marcar = todos",
+      // el comportamiento de siempre.
+      const preconfig = new Set(
+        (servidoresPreconfig() || []).map(s => String(s).toLowerCase()));
       const servidoresHtml = servidoresPosibles.map(s =>
-        `<label style="font-size:12px;"><input type="checkbox" class="analisis-servidor" value="${escapeHtml(s)}"> ${escapeHtml(s)}</label>`
+        `<label style="font-size:12px;"><input type="checkbox" class="analisis-servidor" value="${escapeHtml(s)}" ${preconfig.has(String(s).toLowerCase()) ? "checked" : ""}> ${escapeHtml(s)}</label>`
       ).join("");
+      const hayPreconfig = servidoresPosibles.some(s => preconfig.has(String(s).toLowerCase()));
       const avisoServidores = servidoresPosibles.length
-        ? `<span style="font-size:11px;color:var(--text-secondary);">Sin marcar: todos los servidores</span>`
+        ? (hayPreconfig
+          ? `<span style="font-size:11px;color:var(--text-secondary);">Preseleccionados según tu configuración de ZonaLeros; sin marcar: todos</span>`
+          : `<span style="font-size:11px;color:var(--text-secondary);">Sin marcar: todos los servidores</span>`)
         : `<span style="font-size:11px;color:var(--text-secondary);">Sin servidores detectados: al resolver los enlaces se sabrá cuáles usa esta serie</span>`;
       panel.innerHTML = `
       <div class="links-panel-header">

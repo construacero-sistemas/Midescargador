@@ -411,6 +411,14 @@ DESCOMPRESION_AUTO = False  # descomprimir automáticamente al terminar
 PASSWORD_DESCOMPRESION = ""  # contraseña para comprimidos protegidos
 CONFIG_RUTA = os.path.join(_dir_datos(), "config.json")
 LIMITE_VELOCIDAD_KBPS = 0  # límite GLOBAL de velocidad en KB/s (0 = sin límite)
+# --- ZonaLeros: servidores preferidos y descarga automática ---
+# ZONA_SERVIDORES: nombres exactos de zonaleros_copia.HOSTERES_CONOCIDOS por
+# los que se filtra al extraer enlaces de zona-leros.com (el ORDEN también es
+# la prioridad de la descarga automática). Vacío = todos los servidores.
+# ZONA_AUTO: al extraer de ZonaLeros, encolar solos los enlaces resultantes
+# (juegos/películas de una vez; series tras elegir temporadas/capítulos).
+ZONA_SERVIDORES = []
+ZONA_AUTO = False
 # --- subida a Google Drive ---
 DRIVE_SUBIR_AUTO = False   # subir automáticamente cada descarga terminada
 DRIVE_MODO = "borrar_local"  # borrar_local | conservar_local | solo_subir
@@ -426,14 +434,33 @@ def _aplicar_limite_global():
         pass
 
 
+def _limpiar_servidores_zona(valores):
+    """Normaliza la lista de servidores ZonaLeros elegidos en Configuración:
+    solo nombres de HOSTERES_CONOCIDOS (comparación sin mayúsculas, sin
+    duplicados, conservando el orden = prioridad de descarga automática).
+    Una lista vacía o con desconocidos queda como corresponda: vacía significa
+    "todos los servidores"; los nombres desconocidos se descartan."""
+    validos = {h.lower(): h for h in zonaleros.HOSTERES_CONOCIDOS}
+    salida = []
+    vistos = set()
+    for v in valores or []:
+        h = validos.get(str(v or "").strip().lower())
+        if h and h not in vistos:
+            vistos.add(h)
+            salida.append(h)
+    return salida
+
+
 def _cargar_config():
     """Carga la configuración persistida (organizar, simultáneas,
-    descompresión, contraseña y límite de velocidad) desde config.json."""
+    descompresión, contraseña, límite de velocidad y preferencias de
+    ZonaLeros) desde config.json."""
     global ORGANIZAR_POR_TIPO, MAX_SIMULTANEAS
     global DESCOMPRESION_AUTO, PASSWORD_DESCOMPRESION
     global LIMITE_VELOCIDAD_KBPS
     global CATALOGO_CARPETA
     global DRIVE_SUBIR_AUTO, DRIVE_MODO
+    global ZONA_SERVIDORES, ZONA_AUTO
     try:
         with open(CONFIG_RUTA, encoding="utf-8") as f:
             c = json.load(f)
@@ -456,6 +483,13 @@ def _cargar_config():
         modo = str(c.get("drive_modo", "") or "").strip()
         if modo in ("borrar_local", "conservar_local", "solo_subir"):
             DRIVE_MODO = modo
+        try:
+            zona = c.get("zonaleros_servidores")
+            if isinstance(zona, list):
+                ZONA_SERVIDORES = _limpiar_servidores_zona(zona)
+        except Exception:
+            pass
+        ZONA_AUTO = bool(c.get("zonaleros_auto", ZONA_AUTO))
     except Exception:
         pass
     # el módulo de Drive guarda credenciales/token en la misma carpeta
@@ -479,6 +513,8 @@ def _guardar_config():
                 "catalogo_carpeta": CATALOGO_CARPETA,
                 "drive_subir_auto": DRIVE_SUBIR_AUTO,
                 "drive_modo": DRIVE_MODO,
+                "zonaleros_servidores": list(ZONA_SERVIDORES),
+                "zonaleros_auto": ZONA_AUTO,
             }, f, ensure_ascii=False, indent=2)
     except Exception:
         pass
@@ -1375,10 +1411,16 @@ def _escaneo_serie(url):
         # catálogo registró al resolver sus páginas de episodio); si la serie
         # todavía no se resolvió y no hay detección, se cae a la lista completa
         # conocida como respaldo para que el filtro de servidor siempre exista.
+        # Con servidores configurados para ZonaLeros, el panel solo ofrece
+        # esos (mismo criterio que la extracción que vendrá después).
         try:
             detectados = _catalogo().hosters_de(url) or list(zonaleros.HOSTERES_CONOCIDOS)
         except Exception:
             detectados = list(zonaleros.HOSTERES_CONOCIDOS)
+        if ZONA_SERVIDORES:
+            permitidos = {h.lower() for h in ZONA_SERVIDORES}
+            detectados = [h for h in detectados
+                          if (h or "").lower() in permitidos] or list(ZONA_SERVIDORES)
         return {"tipo": "serie", "titulo": titulo[:150], "url": url,
                 "servidores_confirmados": False,
                 "servidores_posibles": list(detectados),
@@ -1432,23 +1474,38 @@ def _escaneo_cancelar(tid):
     return True
 
 
+def _servidores_zona(url):
+    """Filtro de servidores a aplicar a una extracción: si la página es de
+    ZonaLeros y hay servidores configurados en Configuración, esa lista
+    (mismo mecanismo que la selección manual del panel de series). Para
+    cualquier otra página o con la lista vacía, None = sin filtro."""
+    if _pagina_enlaces(url) is not zonaleros or not ZONA_SERVIDORES:
+        return None
+    return list(ZONA_SERVIDORES)
+
+
 def _enlaces_extraer(url, on_progreso=None, hosters_permitidos=None,
                      episodios_permitidos=None, guardar_cache=True):
     """(síncrono) Lista los enlaces de descarga de una página de juego
     (zona-leros.com, pivigames.blog o karanpc.com). Usa el Chrome real del usuario para
     pasar Cloudflare; el resultado se guarda en caché 12 horas (la
     extracción tarda ~1-3 minutos). on_progreso recibe los resultados
-    parciales de las series (para mostrarlos en vivo mientras extrae)."""
+    parciales de las series (para mostrarlos en vivo mientras extrae).
+    Sin hosters_permitidos explícito, se aplican los servidores configurados
+    para ZonaLeros (ver _servidores_zona)."""
     modulo = _pagina_enlaces(url)
     if modulo is None:
         return {"error": "no parece un enlace compatible (ZonaLeros, PiviGames o KaranPC)"}
+    if hosters_permitidos is None:
+        hosters_permitidos = _servidores_zona(url)
     with _ENLACES_LOCK:
         if url in _ENLACES_CACHE:
             ts, r = _ENLACES_CACHE[url]
             if time.time() - ts < _ENLACES_TTL:
                 # la caché guarda la extracción COMPLETA (sin filtro); si
-                # esta llamada viene con filtro de servidores (selección),
-                # se aplica igual que a un resultado fresco
+                # esta llamada viene con filtro de servidores (selección del
+                # panel o los configurados para ZonaLeros), se aplica igual
+                # que a un resultado fresco
                 if hosters_permitidos:
                     r = dict(r)
                     r["servidores"] = _filtrar_servidores(
@@ -1501,6 +1558,40 @@ def _label_de_url_episodio(url):
     return slug or (url or "?")
 
 
+def _auto_encolar_zona(url, resultado):
+    """Descarga automática de ZonaLeros (config "Descarga automática"). Con
+    ZONA_AUTO activo y una extracción de zona-leros.com sin error, encola de
+    una vez el mejor servidor de cada episodio/página según el orden de los
+    servidores configurados (MediaFire → Rootz por defecto) y añade al
+    resultado el campo "auto_encolados" (número de URLs en cola) para el
+    aviso del panel. Idempotente: si el resultado ya lo trae, no re-encola.
+    Devuelve el resultado (posiblemente el mismo dict, anotado)."""
+    if not ZONA_AUTO or not isinstance(resultado, dict):
+        return resultado
+    if resultado.get("error") or "auto_encolados" in resultado:
+        return resultado
+    if _pagina_enlaces(url) is not zonaleros:
+        return resultado
+    grupos = zonaleros._mejores_por_grupo(
+        resultado.get("servidores") or [], prioridad=ZONA_SERVIDORES)
+    urls = []
+    for g in grupos:
+        for e in (g.get("enlaces") or []):
+            u = e.get("url") if isinstance(e, dict) else e
+            if u and u not in urls:
+                urls.append(u)
+    if not urls:
+        return resultado
+    try:
+        encolados = _encolar_lote(urls, 8, origen="zonaleros")
+    except Exception as e:
+        _log_servidor("auto-encolado ZonaLeros falló: %s" % e)
+        return resultado
+    resultado["auto_encolados"] = encolados
+    _log_servidor("auto-encolados %d enlaces de %s" % (encolados, url))
+    return resultado
+
+
 def _enlaces_lanzar(url, urls_seleccionadas=None, servidores_seleccionados=None):
     """Devuelve la extracción si ya está en caché, o la arranca en un hilo
     y devuelve un id de tarea para sondearla. Así el panel no mantiene una
@@ -1516,10 +1607,13 @@ def _enlaces_lanzar(url, urls_seleccionadas=None, servidores_seleccionados=None)
         if url in _ENLACES_CACHE:
             ts, r = _ENLACES_CACHE[url]
             if time.time() - ts < _ENLACES_TTL:
-                if servidores_seleccionados:
+                # selección explícita manda; si no, filtro configurado de
+                # ZonaLeros (None para páginas que no son de zona-leros)
+                filtro = servidores_seleccionados or _servidores_zona(url)
+                if filtro:
                     r = dict(r)
                     r["servidores"] = _filtrar_servidores(
-                        r.get("servidores") or [], servidores_seleccionados)
+                        r.get("servidores") or [], filtro)
                 return r
     # si ya hay una extracción en curso de esta misma url, reusa la tarea
     for tid, t in list(_ENLACES_TAREAS.items()):
@@ -1541,7 +1635,8 @@ def _enlaces_lanzar(url, urls_seleccionadas=None, servidores_seleccionados=None)
                 # aparezcan servidores que el usuario no eligió.
                 servidores = _filtrar_servidores(
                     servidores,
-                    _ENLACES_TAREAS[tid].get("servidores_seleccionados"))
+                    (_ENLACES_TAREAS[tid].get("servidores_seleccionados")
+                     or _servidores_zona(url)))
                 _ENLACES_TAREAS[tid]["parcial"] = {
                     "servidores": servidores,
                     "n_resueltos": max(0, n_resueltos - len(episodios_fallidos or [])),
@@ -1558,7 +1653,9 @@ def _enlaces_lanzar(url, urls_seleccionadas=None, servidores_seleccionados=None)
                 for i, una_url in enumerate(urls):
                     r = _enlaces_extraer(
                         una_url, on_progreso=_progreso,
-                        hosters_permitidos=_ENLACES_TAREAS[tid].get("servidores_seleccionados"))
+                        hosters_permitidos=(
+                            _ENLACES_TAREAS[tid].get("servidores_seleccionados")
+                            or _servidores_zona(una_url)))
                     if r.get("servidores"):
                         resultados.extend(r["servidores"])
                     else:
@@ -1574,15 +1671,31 @@ def _enlaces_lanzar(url, urls_seleccionadas=None, servidores_seleccionados=None)
                 # coincidencia EXACTA por hoster real (para que "Mega" no
                 # arrastre "MegaUp"). hoster lo pone zonaleros_copia.
                 resultados = _filtrar_servidores(
-                    resultados, _ENLACES_TAREAS[tid].get("servidores_seleccionados"))
+                    resultados,
+                    (_ENLACES_TAREAS[tid].get("servidores_seleccionados")
+                     or _servidores_zona(url)))
                 resultado_sel = {"servidores": resultados, "titulo": "Selección de enlaces",
                                  "seleccion": True}
                 if fallidos:
                     resultado_sel["episodios_fallidos"] = fallidos
                     resultado_sel["incompleto"] = True
                 _ENLACES_TAREAS[tid]["resultado"] = resultado_sel
+                # Descarga automática (config ZonaLeros): al resolver la
+                # selección de temporadas/capítulos, encolar lo elegido solo.
+                _auto_encolar_zona(url, _ENLACES_TAREAS[tid]["resultado"])
             else:
-                resultado = _enlaces_extraer(url, on_progreso=_progreso)
+                resultado = _enlaces_extraer(url, on_progreso=_progreso,
+                                             hosters_permitidos=_servidores_zona(url))
+                # post-filtro de defensa: las páginas de juego/película de
+                # ZonaLeros resuelven TODOS sus botones sin mirar
+                # hosters_permitidos (el filtro interno solo cubre series),
+                # así que se recorta aquí al resultado final también.
+                filtro_zona = _servidores_zona(url)
+                if filtro_zona and isinstance(resultado, dict) \
+                        and not resultado.get("error"):
+                    resultado = dict(resultado)
+                    resultado["servidores"] = _filtrar_servidores(
+                        resultado.get("servidores") or [], filtro_zona)
                 # Reintento automático (UNA pasada): los episodios que
                 # quedaron como fallidos se re-extraen en paralelo sobre la
                 # misma página de la serie antes de entregar el resultado.
@@ -1614,6 +1727,10 @@ def _enlaces_lanzar(url, urls_seleccionadas=None, servidores_seleccionados=None)
                             resultado.pop("episodios_fallidos", None)
                             resultado.pop("incompleto", None)
                 _ENLACES_TAREAS[tid]["resultado"] = resultado
+                # Descarga automática (config ZonaLeros): juegos/películas
+                # quedan en cola solos al terminar la extracción; en series
+                # pasa al resolver la selección de temporadas/capítulos.
+                _auto_encolar_zona(url, _ENLACES_TAREAS[tid]["resultado"])
             # Serie resuelta completa: registrar los hosters detectados en el
             # catálogo (por URL de su página) para que los próximos escaneos
             # ofrezcan en el panel solo los servidores que usa ESTA serie.
@@ -3469,6 +3586,8 @@ class Manejador(BaseHTTPRequestHandler):
                         "limite_kbps": LIMITE_VELOCIDAD_KBPS,
                         "drive_subir_auto": DRIVE_SUBIR_AUTO,
                         "drive_modo": DRIVE_MODO,
+                        "zonaleros_servidores": list(ZONA_SERVIDORES),
+                        "zonaleros_auto": ZONA_AUTO,
                         "drive": drive.estado()})
         elif ruta == "/api/drive/estado":
             self._json(drive.estado())
@@ -3512,6 +3631,12 @@ class Manejador(BaseHTTPRequestHandler):
             self.wfile.write(b)
         elif ruta == "/api/hosters":
             self._json({"hosters": hosters.hosters_soportados()})
+        elif ruta == "/api/zonaleros/hosters":
+            # lista canónica de servidores ZonaLeros para pintar las
+            # casillas de Configuración (no hardcodearla en el frontend)
+            self._json({"hosters": list(zonaleros.HOSTERES_CONOCIDOS),
+                        "seleccionados": list(ZONA_SERVIDORES),
+                        "auto": ZONA_AUTO})
         elif ruta == "/api/lote":
             self._json({"pendientes": len(_en_cola()),
                         "descargando": _hay_activa()})
@@ -3819,6 +3944,15 @@ class Manejador(BaseHTTPRequestHandler):
                 m = str(datos["drive_modo"] or "")
                 if m in ("borrar_local", "conservar_local", "solo_subir"):
                     DRIVE_MODO = m
+            global ZONA_SERVIDORES, ZONA_AUTO
+            if "zonaleros_servidores" in datos:
+                if not isinstance(datos["zonaleros_servidores"], list):
+                    self._json({"error": "zonaleros_servidores debe ser una lista"}, 400)
+                    return
+                ZONA_SERVIDORES = _limpiar_servidores_zona(
+                    datos["zonaleros_servidores"])
+            if "zonaleros_auto" in datos:
+                ZONA_AUTO = bool(datos["zonaleros_auto"])
             if "drive_client_id" in datos or "drive_client_secret" in datos:
                 cid, secret = drive.credenciales()
                 if "drive_client_id" in datos:
@@ -3839,6 +3973,8 @@ class Manejador(BaseHTTPRequestHandler):
                         "limite_kbps": LIMITE_VELOCIDAD_KBPS,
                         "drive_subir_auto": DRIVE_SUBIR_AUTO,
                         "drive_modo": DRIVE_MODO,
+                        "zonaleros_servidores": list(ZONA_SERVIDORES),
+                        "zonaleros_auto": ZONA_AUTO,
                         "drive": drive.estado()})
         else:
             self._json({"error": "no encontrado"}, 404)

@@ -1062,6 +1062,11 @@ HOSTERES_CONOCIDOS = ("MediaFire", "Mega", "GoFile", "Rootz",
                       "1Fichier", "MegaUp", "Fireload",
                       "Servidor por confirmar")
 
+# Recomendación por defecto del panel (la misma que marca la estrella en la
+# UI): si nadie configuró una prioridad, la descarga automática prefiere
+# MediaFire y después Rootz; el resto mantiene el orden de llegada.
+RECOMENDADOS_DEFECTO = ("MediaFire", "Rootz")
+
 
 def _hoster_para_grupo(urls_finales, label, n_opciones, opcion,
                        hosters_permitidos=None):
@@ -1084,6 +1089,50 @@ def _hoster_para_grupo(urls_finales, label, n_opciones, opcion,
     sufijo = (" · Opción %d" % opcion) if n_opciones > 1 else ""
     return {"servidor": nombre + " · " + label + sufijo,
             "episodio": label, "hoster": nombre}
+
+
+def _mejores_por_grupo(servidores, prioridad=None):
+    """De los grupos de enlaces entregados por una extracción, elige el MEJOR
+    grupo de cada episodio (o de la página, si no es una serie) según la
+    prioridad de servidores dada. Función pura, testeable: es el corazón de
+    la descarga automática de una vez.
+
+    - Los grupos de una serie traen el campo 'episodio' (lo pone
+      _hoster_para_grupo): se agrupa por él y queda UN grupo por episodio.
+      Los de un juego/película no lo traen: todos compiten entre sí y queda
+      uno solo (el mejor servidor de esa página).
+    - 'prioridad' es la lista de servidores elegidos en Configuración (el
+      orden de la lista manda); a igualdad decide la recomendación por
+      defecto del panel (MediaFire → Rootz) y después el orden de llegada.
+      Un hoster que no está en ninguna lista pierde con cualquiera.
+    - Un grupo se conserva ENTERO: si es multiparte, sus partes son
+      obligatorias entre sí y nunca se recorta a una sola.
+
+    Devuelve una NUEVA lista (no muta la entrada) en el orden original de
+    episodios/página."""
+    if not servidores:
+        return []
+    rangos = {}
+    for i, h in enumerate(prioridad or []):
+        rangos.setdefault(str(h).strip().lower(), i)
+    for j, h in enumerate(RECOMENDADOS_DEFECTO):
+        rangos.setdefault(h.lower(), len(prioridad or []) + j)
+    peor = len(prioridad or []) + len(RECOMENDADOS_DEFECTO) + 1
+
+    def _rango(grupo):
+        return rangos.get((grupo.get("hoster") or "").strip().lower(), peor)
+
+    # agrupar por episodio ('' = página sin episodios: juego/película)
+    # preservando el orden en que llegaron
+    buckets = []
+    por_clave = {}
+    for g in servidores:
+        clave = (g.get("episodio") or "").strip()
+        if clave not in por_clave:
+            por_clave[clave] = []
+            buckets.append(por_clave[clave])
+        por_clave[clave].append(g)
+    return [min(bucket, key=_rango) for bucket in buckets]
 
 
 def _extraer_un_episodio(cdp, url, label, fin_global, hosters_permitidos=None):
