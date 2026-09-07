@@ -52,10 +52,44 @@ ningún sitio, sin publicidad.
 - **Extracción de enlaces**: pega la URL de páginas con múltiples mirrors o servidores y pulsa
   «Extraer enlaces de descarga» para obtenerlos todos automáticamente. Sitios soportados:
   - **ZonaLeros** (`zona-leros.com`) — series, episodios y juegos, con selección de temporadas
-    y servidores antes de resolver.
+    y servidores antes de resolver, y descarga automática de una vez configurable
+    (ver «ZonaLeros: servidores configurados y descarga de una vez» más abajo).
   - **PiviGames** (`pivigames.lat`) — juegos.
   - **KaranPC** (`karanpc.com`) — programas; pega la URL del **post individual** del software
     (no el índice `/posts/`). Resuelve también enlaces intermedios como GloTorrents.
+
+### ZonaLeros: servidores configurados y descarga de una vez
+
+Pega un enlace de **ZonaLeros** (`zona-leros.com`) y la app sigue tu
+configuración: decides qué servidores usar y, si quieres, ni siquiera
+tienes que pulsar otro botón. Todo se arma en **Configuración → tarjeta
+ZonaLeros**:
+
+- **Servidores**: casillas con los servidores soportados (MediaFire, Mega,
+  GoFile, Rootz, 1Fichier, MegaUp, Fireload, más la entrada genérica
+  «Servidor por confirmar»). Si no marcas ninguno se usan
+  **todos**; si marcas, solo se resuelven y listan los elegidos. En series,
+  el panel de temporadas y capítulos te llega con esos servidores ya
+  preseleccionados (puedes quitarlos de la selección igual que siempre).
+- **Descarga automática**: activada, el flujo de extracción termina
+  encolando la descarga él solo:
+  - **Juegos y películas**: al pulsar «Extraer enlaces de descarga» se
+    encola el mejor servidor de la página según el orden de tu lista de
+    servidores (sin configurar, prefiere MediaFire y después Rootz). Si el
+    archivo es multiparte, se encolan todas sus partes juntas.
+  - **Series**: primero eliges temporadas y capítulos; al pulsar
+    «Resolver selección» se extrae cada episodio con tus servidores y se
+    encola el mejor de cada uno. Si un episodio falla, los demás siguen y
+    el panel muestra los fallidos con un botón **Reintentar**.
+
+  Al terminar verás el aviso verde «Descarga automática: N archivos en
+  cola» y la cola de descargas refrescada con las tarjetas al instante. Lo
+  encolado se comporta como cualquier descarga del panel: pausa, reintentos
+  automáticos y descompresión automática si la tienes activada.
+
+La configuración se guarda con el resto de tus preferencias y nunca sale de
+tu computadora. PiviGames y KaranPC no cambian: esta configuración solo
+afecta a ZonaLeros.
 
 ### Auto-actualización
 
@@ -270,6 +304,7 @@ POST /api/enlaces          {"url", "episodios"?, "servidores"?} → resuelve con
 GET  /api/enlaces/estado?tid=<id>              → progreso/resultado de la tarea
 POST /api/enlaces/escaneo/cancelar {"tid"}
 GET  /api/hosters                              → hosters soportados
+GET  /api/zonaleros/hosters                    → servidores ZonaLeros configurables
 
 # Catálogo (navegación de series/juegos del sitio)
 GET  /api/catalogo                             → estado del catálogo
