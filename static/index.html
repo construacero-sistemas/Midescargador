@@ -4257,7 +4257,7 @@
             </div>
           </div>
         </div>
-        <span class="status-badge ${estadoClass}">${(ETIQUETAS[dato.estado] || (() => dato.estado))()}</span>
+        <span class="status-badge ${estadoClass}">${(ETIQUETAS[dato.estado] || (() => escapeHtml(dato.estado)))()}</span>
       </div>
 
       <div class="progress-container">
