@@ -691,7 +691,30 @@ function crearVentana() {
       sandbox: false,
     },
   });
-  win.loadURL(URL_PANEL);
+  win.loadURL(URL_PANEL).catch(() => {});   // did-fail-load reintenta abajo
+  // Autocuración: si el panel no carga (backend aún arrancando, carrera de
+  // puerto, etc.) la ventana quedaba azul vacío para siempre. Reintenta
+  // cada 5 s (tope 30 intentos por ronda) hasta que el backend responda.
+  let reintentandoCarga = false;
+  const reintentarCargaPanel = async () => {
+    reintentandoCarga = true;
+    for (let i = 1; i <= 30; i++) {
+      await new Promise((r) => setTimeout(r, 5000));
+      if (win.isDestroyed()) return;
+      if (await puertoAbierto()) {
+        log("panel recargado tras " + i + " reintento(s)");
+        reintentandoCarga = false;
+        return void win.loadURL(URL_PANEL).catch(() => {});
+      }
+    }
+    reintentandoCarga = false;
+  };
+  win.webContents.on("did-fail-load", (e, codigo, desc, url, esPrincipal) => {
+    // -3 = aborto intencional (p. ej. stop/redirect); no es un fallo real
+    if (!esPrincipal || codigo === -3 || reintentandoCarga) return;
+    log("panel no cargó (" + codigo + " " + desc + "); reintentando cada 5 s");
+    reintentarCargaPanel();
+  });
   // usar toda la pantalla disponible: arranca maximizada (1280x840 queda
   // como tamaño de respaldo si algo impide maximizar)
   win.maximize();
