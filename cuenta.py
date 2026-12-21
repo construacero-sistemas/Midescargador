@@ -130,21 +130,26 @@ def _dominio_coincide(dominio, permitidos):
     return False
 
 
+def _perfil_login_aislado(plataforma):
+    base = os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()
+    d = os.path.join(base, "MiDescargador", "chrome_sesion_" + plataforma)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
 def _lanzar_visible(url, plataforma):
-    """Lanza Chrome (perfil real, ventana visible) y devuelve (ws_url, err)."""
+    """Lanza Chrome en un perfil dedicado y aislado de MiDescargador (ventana
+    visible). Funciona incluso con el Chrome del usuario abierto y nunca toca
+    ni daña sus cookies reales (App-Bound / v20). Devuelve (ws_url, err)."""
     if _ws is None:
         return None, "falta la librería websocket-client"
-    if zonaleros._chrome_corriendo():
-        return None, ("Chrome está abierto: ciérralo para poder iniciar "
-                      "sesión con el perfil real")
-    if getattr(zonaleros, "_perfil_usa_abe", None) and zonaleros._perfil_usa_abe("Default"):
-        return None, getattr(
-            zonaleros, "_MENSAJE_ABE",
-            "Chrome usa cifrado App-Bound (v20): usá 'Exportar sesión' desde la extensión.")
     ruta = zonaleros._ruta_chrome()
-    perfil = zonaleros._crear_junction()
-    if not ruta or not perfil:
-        return None, "no se pudo preparar Chrome"
+    if not ruta:
+        return None, "no se encontró Google Chrome instalado en el equipo"
+    try:
+        perfil = _perfil_login_aislado(plataforma)
+    except Exception as e:
+        return None, "no se pudo crear el perfil de sesión: %s" % e
     cmd = [
         ruta,
         "--user-data-dir=" + perfil,
@@ -153,15 +158,18 @@ def _lanzar_visible(url, plataforma):
         "--remote-allow-origins=*",
         "--disable-gpu",
         "--no-first-run",
+        "--no-default-browser-check",
         "--disable-background-networking",
         url,
     ]
-    zonaleros._respaldar_cookies()
     global _proc_chrome_login
     _proc_chrome_login = subprocess.Popen(
         cmd, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     fin = time.time() + 50
     while time.time() < fin:
+        if _proc_chrome_login.poll() is not None:
+            _cerrar_chrome_login()
+            return None, "Chrome se cerró antes de abrir la página de inicio de sesión"
         try:
             with urllib.request.urlopen(
                     "http://127.0.0.1:%d/json/list"
@@ -173,7 +181,7 @@ def _lanzar_visible(url, plataforma):
             pass
         time.sleep(1)
     _cerrar_chrome_login()
-    return None, "Chrome no respondió"
+    return None, "Chrome no respondió a tiempo"
 
 
 def _login_google_completado(cookies):
@@ -473,6 +481,8 @@ def iniciar_sesion(plataforma="youtube", espera_max=240):
         nav_id = [1000]
         fin = time.time() + espera_max
         while time.time() < fin:
+            if _proc_chrome_login is not None and _proc_chrome_login.poll() is not None:
+                return {"error": "Se cerró la ventana de Chrome antes de completar el inicio de sesión."}
             try:
                 guardadas, hay_sesion, google_listo = _leer_y_guardar(
                     ws, plataforma)

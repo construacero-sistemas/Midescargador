@@ -1470,6 +1470,7 @@ def _pagina_enlaces(url):
 
 
 _HILO_SESION = None          # hilo del inicio de sesión de Google
+_SESION_LOGIN_ESTADO = {}    # plataforma -> {"iniciando": bool, "error": str|None}
 _ENLACES_CACHE = {}          # url -> (timestamp, resultado)
 _ENLACES_TTL = 12 * 3600     # 12 horas: los enlaces rara vez cambian
 _ENLACES_LOCK = threading.Lock()
@@ -3785,8 +3786,16 @@ class Manejador(BaseHTTPRequestHandler):
             self._json({"pendientes": len(_en_cola()),
                         "descargando": _hay_activa()})
         elif ruta == "/api/sesion":
-            self._json({"youtube": cuenta.estado("youtube"),
-                        "tiktok": cuenta.estado("tiktok")})
+            res_ses = {}
+            for p in ("youtube", "tiktok"):
+                est = dict(cuenta.estado(p))
+                st = _SESION_LOGIN_ESTADO.get(p) or {}
+                if st.get("iniciando"):
+                    est["iniciando"] = True
+                if st.get("error"):
+                    est["error"] = st["error"]
+                res_ses[p] = est
+            self._json(res_ses)
         elif ruta == "/api/sesion/perfiles":
             # perfiles de Chrome donde hay una sesión de YouTube detectada
             # (por nombres/dominios de cookies): avisa al usuario dónde
@@ -4049,11 +4058,14 @@ class Manejador(BaseHTTPRequestHandler):
                             "error": "plataforma desconocida: "
                                       + str(plataforma)}, 400)
             elif not _HILO_SESION or not _HILO_SESION.is_alive():
+                _SESION_LOGIN_ESTADO[plataforma] = {"iniciando": True, "error": None}
                 def _trabajo():
                     try:
-                        cuenta.iniciar_sesion(plataforma)
-                    except Exception:
-                        pass
+                        res = cuenta.iniciar_sesion(plataforma)
+                        err = res.get("error") if isinstance(res, dict) else None
+                        _SESION_LOGIN_ESTADO[plataforma] = {"iniciando": False, "error": err}
+                    except Exception as e:
+                        _SESION_LOGIN_ESTADO[plataforma] = {"iniciando": False, "error": str(e)[:200]}
                 _HILO_SESION = threading.Thread(target=_trabajo, daemon=True)
                 _HILO_SESION.start()
             self._json({"ok": True})

@@ -6300,11 +6300,12 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ plataforma: plat })
       });
-      for (let i = 0; i < 60; i++) {
-        await new Promise(r => setTimeout(r, 3000));
+      for (let i = 0; i < 80; i++) {
+        await new Promise(r => setTimeout(r, 2500));
         const rr = await fetch("/api/sesion");
         const dd = await rr.json();
-        if ((dd[plat] || {}).activa) {
+        const info = dd[plat] || {};
+        if (info.activa) {
           cargarSesiones();
           mostrarAvisoCalidad(
             plat === "youtube"
@@ -6313,10 +6314,20 @@
             false);
           return;
         }
+        if (info.error) {
+          estado.textContent = "✕ " + info.error;
+          mostrarAvisoCalidad(info.error, true);
+          return;
+        }
+        if (i >= 1 && !info.iniciando) {
+          return;
+        }
       }
     } finally {
       loginBtn.disabled = false;
-      cargarSesiones();
+      if (!estado.textContent.startsWith("✕ ")) {
+        cargarSesiones();
+      }
     }
   }
 
