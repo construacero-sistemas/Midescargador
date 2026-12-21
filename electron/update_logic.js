@@ -13,8 +13,14 @@ function debeMostrarAviso(data) {
   return !!data && (data.estado === "disponible" || data.estado === "lista");
 }
 
-function estadoAlMostrar(info, ultimoAviso) {
+function estadoAlMostrar(info, ultimoAviso, descargada) {
   if (!info || !info.version || info.version === ultimoAviso) return null;
+  if (descargada) {
+    return {
+      estado: "lista",
+      version: String(info.version),
+    };
+  }
   return estadoUpdateDisponible(info);
 }
 

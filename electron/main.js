@@ -49,9 +49,21 @@ function escribirVersionBackend() {
 }
 
 function log(msg) {
+  const linea = "[" + new Date().toISOString() + "] [MiDescargador] " + msg;
   try {
-    console.log("[MiDescargador] " + msg);
+    console.log(linea);
   } catch (e) { /* sin consola en empaquetado */ }
+  try {
+    const dir = path.join(process.env.LOCALAPPDATA || os.tmpdir(), "MiDescargador");
+    fs.mkdirSync(dir, { recursive: true });
+    const ruta = path.join(dir, "electron.log");
+    try {
+      if (fs.existsSync(ruta) && fs.statSync(ruta).size > 512 * 1024) {
+        fs.writeFileSync(ruta, "");
+      }
+    } catch (_e) {}
+    fs.appendFileSync(ruta, linea + "\n");
+  } catch (_e) {}
 }
 
 // ---- preferencias de la app (modo bandeja) ----
@@ -132,6 +144,7 @@ function ventanaPrincipal() {
 
 let ultimoChequeoUpdate = 0;      // marca de tiempo del último checkForUpdates
 let ultimoAvisoEnviado = null;    // último estado "disponible"/"lista" reenviado a la UI
+let updateDescargada = false;     // true cuando ya ocurrió update-downloaded
 
 // Comprueba actualizaciones de forma controlada: solo si hace más de un rato
 // desde la última comprobación (para no golpear GitHub en cada show/focus) y
@@ -144,7 +157,7 @@ function verificarActualizacionAlMostrar() {
   // el pill/modal vuelva a aparecer aunque la ventana estuviera oculta.
   if (updateInfoActual && ultimoAvisoEnviado !== updateInfoActual.version) {
     ultimoAvisoEnviado = updateInfoActual.version;
-    const estado = updateLogic.estadoAlMostrar(updateInfoActual, null);
+    const estado = updateLogic.estadoAlMostrar(updateInfoActual, null, updateDescargada);
     if (estado) enviarEstadoActualizacion(estado);
   }
   // comprobación nueva: como mucho una vez cada 30 min (además del arranque
@@ -494,6 +507,23 @@ function enviarEstadoActualizacion(datos) {
 }
 
 function configurarAutoUpdate() {
+  // Responder SIEMPRE a updater:comprobar incluso en portable o dev, para que
+  // el botón «Buscar actualizaciones» nunca quede colgado en "Buscando…".
+  ipcMain.on("updater:comprobar", () => {
+    if (!autoUpdater) {
+      enviarEstadoActualizacion({
+        estado: esPortable ? "portable" : "no-disponible",
+        version: app.getVersion(),
+      });
+      return;
+    }
+    autoUpdater.checkForUpdates().catch((err) => {
+      const msg = (err && err.message) ? err.message : String(err || "Error de red");
+      log("error al comprobar actualizaciones: " + msg);
+      enviarEstadoActualizacion({ estado: "error", error: msg });
+    });
+  });
+
   if (!autoUpdater) return;
 
   autoUpdater.on("checking-for-update", () => {
@@ -530,6 +560,7 @@ function configurarAutoUpdate() {
   autoUpdater.on("update-downloaded", (info) => {
     pararWatchdog();
     actualizando = false;
+    updateDescargada = true;
     canceladoPorWatchdog = false;
     tokenDescarga = null;
     log("actualización descargada: " + info.version);
@@ -573,12 +604,6 @@ function configurarAutoUpdate() {
     if (autoUpdater) {
       saliendo = true;
       autoUpdater.quitAndInstall(false, true);
-    }
-  });
-
-  ipcMain.on("updater:comprobar", () => {
-    if (autoUpdater) {
-      autoUpdater.checkForUpdates().catch(() => {});
     }
   });
 

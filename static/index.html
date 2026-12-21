@@ -2445,6 +2445,72 @@
       margin-bottom: 12px;
       display: none;
     }
+    .yt-more-wrap {
+      display: flex;
+      justify-content: center;
+      margin-top: 14px;
+    }
+    /* Pestañas internas del modal de Configuración */
+    .config-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 20px 0;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-card);
+      flex-wrap: wrap;
+    }
+    .config-tab {
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 12px 10px;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      transition: color .15s, border-color .15s;
+    }
+    .config-tab:hover { color: var(--text-primary); }
+    .config-tab.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    .config-pane { display: none; }
+    .config-pane.active { display: block; }
+    .drive-creds-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      color: #22c55e;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+    .downloads-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .downloads-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 1150px) {
+      #pill-server #txt-server,
+      #btn-log span,
+      #btn-info span {
+        display: none;
+      }
+      .nav-stats { gap: 6px; }
+    }
   </style>
 </head>
 <body>
@@ -2497,7 +2563,7 @@
       <!-- Live Server Indicator -->
       <div class="nav-pill" id="pill-server" data-i18n-attr="title:nav.server.title" title="Servidor local conectado">
         <span class="pulse-dot"></span>
-        <span id="txt-server">Online</span>
+        <span id="txt-server">En línea</span>
       </div>
 
       <!-- Update Pill (Visible when update is ready or downloading) -->
@@ -2525,9 +2591,9 @@
       </button>
 
       <!-- Catalogo ZonaLeros -->
-      <button class="nav-pill" id="btn-catalogo-panel" data-i18n-attr="title:nav.catalogo.title" title="Catalogo ZonaLeros">
+      <button class="nav-pill" id="btn-catalogo-panel" data-i18n-attr="title:nav.catalogo.title" title="Catálogo ZonaLeros">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"></path></svg>
-        <span data-i18n="nav.catalogo">Catalogo</span>
+        <span data-i18n="nav.catalogo">Catálogo</span>
       </button>
 
       <!-- Settings / Config -->
@@ -2887,6 +2953,20 @@
       <span data-i18n="lista.titulo">Cola de Descargas</span>
       <span class="downloads-count" id="count-descargas">0</span>
     </div>
+    <div class="downloads-actions" id="queue-batch-actions" style="display:none;">
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-cola-pausar-todo" title="Pausar todas las descargas activas">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+        <span>Pausar todo</span>
+      </button>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-cola-reanudar-todo" title="Reanudar todas las descargas pausadas">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+        <span>Reanudar todo</span>
+      </button>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-cola-limpiar-completadas" title="Quitar de la lista las descargas ya completadas">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path></svg>
+        <span>Limpiar completadas</span>
+      </button>
+    </div>
   </div>
 
   <div class="downloads-list" id="lista">
@@ -2986,14 +3066,21 @@
         </svg>
         <span data-i18n="config.titulo">Configuración y sesiones</span>
       </div>
-      <button class="btn btn-ghost btn-sm" id="config-cerrar">
+      <button class="btn btn-ghost btn-sm" id="config-cerrar" aria-label="Cerrar configuración">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="6" x2="6" y2="18"></line>
           <line x1="6" y1="6" x2="18" y2="18"></line>
         </svg>
       </button>
     </div>
+    <div class="config-tabs" role="tablist">
+      <button type="button" class="config-tab active" data-config-tab="general">General</button>
+      <button type="button" class="config-tab" data-config-tab="zonaleros">ZonaLeros</button>
+      <button type="button" class="config-tab" data-config-tab="drive">Google Drive</button>
+      <button type="button" class="config-tab" data-config-tab="sesiones">Sesiones</button>
+    </div>
     <div class="modal-body">
+      <div class="config-pane active" data-config-pane="general">
       <div class="config-card">
         <div class="config-head">
           <div class="config-head-icon">
@@ -3086,7 +3173,9 @@
           </div>
         </div>
       </div>
+      </div>
 
+      <div class="config-pane" data-config-pane="zonaleros">
       <div class="config-card">
         <div class="config-head">
           <div class="config-head-icon">
@@ -3125,7 +3214,9 @@
           </div>
         </div>
       </div>
+      </div>
 
+      <div class="config-pane" data-config-pane="drive">
       <div class="config-card">
         <div class="config-head">
           <div class="config-head-icon">
@@ -3136,7 +3227,7 @@
             </svg>
           </div>
           <div class="config-head-text">
-            <div class="config-head-title" data-i18n="config.drive.titulo">Google Drive</div>
+            <div class="config-head-title"><span data-i18n="config.drive.titulo">Google Drive</span><span id="drive-creds-badge" class="drive-creds-badge" style="display:none;">Credenciales guardadas</span></div>
             <div class="config-head-sub" data-i18n="config.drive.nota">Sube los archivos descargados a tu Google Drive en vez de (o además de) dejarlos en disco.</div>
           </div>
         </div>
@@ -3199,7 +3290,9 @@
           </div>
         </div>
       </div>
+      </div>
 
+      <div class="config-pane" data-config-pane="sesiones">
       <div class="config-card">
         <div class="config-head">
           <div class="config-head-icon">
@@ -3212,7 +3305,7 @@
           </div>
           <div class="config-head-text">
             <div class="config-head-title" id="config-seccion-sesiones" data-i18n="config.sesiones">Sesiones de descarga</div>
-            <div class="config-head-sub" data-i18n="config.sesiones.nota">Iniciar sesión permite descargar videos que exigen cuenta (anti-bot de YouTube, mayor calidad y menos bloqueos en TikTok). Al pulsar «Iniciar sesión» se abre Chrome: completa el login en la ventana y la sesión se guarda automáticamente (las cookies no salen de tu equipo). Requiere Chrome cerrado.</div>
+            <div class="config-head-sub" data-i18n="config.sesiones.nota">Iniciar sesión permite descargar videos que exigen cuenta (anti-bot de YouTube, mayor calidad y menos bloqueos en TikTok). Al pulsar «Iniciar sesión» se abre Chrome en un perfil aislado (funciona incluso con tu Chrome abierto) y la sesión se guarda automáticamente.</div>
           </div>
         </div>
 
@@ -3231,7 +3324,12 @@
       </div>
 
       <div class="session-aviso" id="sesion-aviso-perfiles">
-        <span class="session-aviso-icon">🔑</span>
+        <span class="session-aviso-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 2l-2 2m-1-1l-3 3m5 0l-3-3m-3 3l-2 2M3 21l6-6m0 0l4-4m-4 4l-4 4"></path>
+            <circle cx="7.5" cy="7.5" r="4.5"></circle>
+          </svg>
+        </span>
         <div>
           <div class="session-aviso-titulo" data-i18n="sesion.perfiles.titulo">Sesión detectada en Chrome</div>
           <div class="session-aviso-texto" id="sesion-aviso-texto"></div>
@@ -3250,6 +3348,7 @@
           <button class="btn btn-secondary btn-sm" id="sesion-login-tiktok" style="flex:0 0 auto;"><span data-i18n="sesion.iniciar">Iniciar sesión</span></button>
           <button class="btn btn-ghost btn-sm" id="sesion-borrar-tiktok" style="display:none; flex:0 0 auto;"><span data-i18n="sesion.cerrar">Cerrar sesión</span></button>
         </div>
+      </div>
       </div>
       </div>
     </div>
@@ -3729,6 +3828,13 @@
           </div>
           <div class="yt-player-actions">
             <span id="yt-dl-feedback" style="font-size:12px; font-weight:600; color:#22c55e; display:none;"></span>
+            <button type="button" class="btn btn-ghost btn-sm" id="yt-btn-copiar" title="Copiar enlace del video">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>Copiar</span>
+            </button>
             <button type="button" class="btn btn-secondary btn-sm" id="yt-btn-modo" title="Alternar entre YouTube y reproductor nativo sin anuncios">
               Sin anuncios (nativo)
             </button>
@@ -3754,6 +3860,9 @@
           <div class="empty-title">Buscador y reproductor de YouTube</div>
           <div class="empty-desc">Escribí arriba lo que quieras buscar (o pegá un enlace) para reproducirlo aquí y descargarlo en la calidad que elijas.</div>
         </div>
+      </div>
+      <div class="yt-more-wrap" id="yt-more-wrap" style="display:none;">
+        <button type="button" class="btn btn-secondary btn-sm" id="yt-btn-mas">Cargar más resultados</button>
       </div>
     </div>
   </div>
@@ -4555,12 +4664,37 @@
             dato.reintentos_auto || 0, dato.proximo_reintento || 0].join("|");
   }
 
+  function firmaEstructuraTarjeta(dato) {
+    return [dato.id, dato.estado, dato.error, dato.aviso || "", dato.nombre,
+            dato.calidad, dato.calidad_real, dato.descompresion,
+            dato.descompresion_msg || "", dato.drive || "",
+            dato.drive_progreso || 0, dato.drive_msg || "",
+            dato.reintentos_auto || 0, dato.proximo_reintento || 0].join("|");
+  }
+
+  function actualizarProgresoTarjeta(card, dato) {
+    const pct = dato.total ? Math.min(100, dato.descargado / dato.total * 100) : 0;
+    const bar = card.querySelector(".progress-bar");
+    if (bar) bar.style.width = pct.toFixed(1) + "%";
+    const met = card.querySelector(".meta-metrics span");
+    if (met) met.innerHTML = `${fmtBytes(dato.descargado)} / ${fmtBytes(dato.total)} <strong>(${pct.toFixed(1)}%)</strong>`;
+    const spd = card.querySelector(".speed-chip");
+    if (spd) spd.textContent = fmtVel(dato.velocidad);
+    const etaEl = card.querySelector(".meta-speed-eta span:last-child");
+    if (etaEl) {
+      etaEl.textContent = dato.tipo === "torrent" && dato.estado === "descargando" && !dato.velocidad
+        ? t("tarjeta.peers") : fmtEta(dato.eta);
+    }
+    card.dataset.firma = firmaTarjeta(dato);
+  }
+
   function tarjeta(dato) {
     const pct = dato.total ? Math.min(100, dato.descargado / dato.total * 100) : 0;
     const div = document.createElement("div");
     div.className = "download-card";
     div.dataset.id = dato.id;
     div.dataset.firma = firmaTarjeta(dato);
+    div.dataset.firmaEst = firmaEstructuraTarjeta(dato);
 
     const av = getAvatarClass(dato.categoria, dato.tipo);
     const estadoClass = dato.estado.replace(/\s+/g, '-');
@@ -4913,6 +5047,20 @@
       fallosServidor = 0;
       ocultarServidorCaido();
       $("#count-descargas").textContent = lista.length;
+      window._ultimasDescargas = lista;
+      const batchBar = $("#queue-batch-actions");
+      if (batchBar) {
+        batchBar.style.display = lista.length ? "flex" : "none";
+        const hayActivas = lista.some(x => x.estado === "descargando" || x.estado === "esperando");
+        const hayPausadas = lista.some(x => x.estado === "pausada");
+        const hayComp = lista.some(x => x.estado === "completa");
+        const bP = $("#btn-cola-pausar-todo");
+        const bR = $("#btn-cola-reanudar-todo");
+        const bL = $("#btn-cola-limpiar-completadas");
+        if (bP) bP.style.display = hayActivas ? "inline-flex" : "none";
+        if (bR) bR.style.display = hayPausadas ? "inline-flex" : "none";
+        if (bL) bL.style.display = hayComp ? "inline-flex" : "none";
+      }
 
       if (!lista.length) {
         LISTA.innerHTML = `
@@ -4936,15 +5084,16 @@
       // lista totalmente vacía, nunca encima de las tarjetas
       LISTA.querySelectorAll(".empty-state").forEach(el => el.remove());
 
-      // Actualizar existentes SIN reconstruir todo: solo se re-renderiza
-      // la tarjeta si su estado cambió (firma distinta). Esto evita que el
-      // DOM se reemplace entero cada 900 ms (clic perdido + sensación de
-      // lentitud) y hace el refresh O(1) por tarjeta.
+      // Actualizar existentes SIN destruir el DOM cuando solo avanzan bytes/velocidad:
+      // solo reconstruye la tarjeta si cambió su estructura/estado (firmaEst).
       LISTA.querySelectorAll(".download-card").forEach(card => {
         const t = lista.find(item => item.id === card.dataset.id);
         if (t) {
-          if (card.dataset.firma !== firmaTarjeta(t)) {
+          const nuevaEst = firmaEstructuraTarjeta(t);
+          if (card.dataset.firmaEst !== nuevaEst) {
             card.replaceWith(tarjeta(t));
+          } else if (card.dataset.firma !== firmaTarjeta(t)) {
+            actualizarProgresoTarjeta(card, t);
           }
         } else {
           card.remove();
@@ -6054,7 +6203,11 @@
 
   async function descargar() {
     const urls = urlsDelCampo();
-    if (!urls.length) return;
+    if (!urls.length) {
+      mostrarAvisoCalidad("Pegá al menos un enlace válido (http/https o magnet:).", true);
+      $("#url").focus();
+      return;
+    }
     const seg = Math.max(1, Math.min(32, parseInt($("#segmentos").value) || 8));
     const btn = $("#btn-descargar");
     btn.disabled = true;
@@ -6340,8 +6493,53 @@
     cargarSesiones();
   }
 
-  function abrirConfig() {
+  function seleccionarTabConfig(tab) {
+    document.querySelectorAll(".config-tab").forEach(b => {
+      b.classList.toggle("active", b.dataset.configTab === tab);
+    });
+    document.querySelectorAll(".config-pane").forEach(p => {
+      p.classList.toggle("active", p.dataset.configPane === tab);
+    });
+  }
+  document.querySelectorAll(".config-tab").forEach(b => {
+    b.onclick = () => seleccionarTabConfig(b.dataset.configTab);
+  });
+
+  // Acciones en lote de la cola de descargas
+  const btnColaPausar = $("#btn-cola-pausar-todo");
+  if (btnColaPausar) {
+    btnColaPausar.onclick = async () => {
+      const activas = (window._ultimasDescargas || []).filter(x => x.estado === "descargando" || x.estado === "esperando");
+      await Promise.all(activas.map(x => fetch("/api/pausar", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: x.id })
+      }).catch(() => {})));
+      refrescar();
+    };
+  }
+  const btnColaReanudar = $("#btn-cola-reanudar-todo");
+  if (btnColaReanudar) {
+    btnColaReanudar.onclick = async () => {
+      const pausadas = (window._ultimasDescargas || []).filter(x => x.estado === "pausada");
+      await Promise.all(pausadas.map(x => fetch("/api/reanudar", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: x.id })
+      }).catch(() => {})));
+      refrescar();
+    };
+  }
+  const btnColaLimpiar = $("#btn-cola-limpiar-completadas");
+  if (btnColaLimpiar) {
+    btnColaLimpiar.onclick = async () => {
+      const comp = (window._ultimasDescargas || []).filter(x => x.estado === "completa");
+      await Promise.all(comp.map(x => fetch("/api/borrar", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: x.id })
+      }).catch(() => {})));
+      refrescar();
+    };
+  }
+
+  function abrirConfig(tab) {
     $("#config-panel").style.display = "flex";
+    seleccionarTabConfig(tab || "general");
     cargarSesiones();
     cargarConfig();   // re-sincroniza (incluye la tarjeta ZonaLeros)
     // reflejar el estado actual del actualizador en el texto del botón
@@ -6350,29 +6548,9 @@
     }
   }
 
-  // "Sign In" abre la configuración directamente en la sección de sesiones
-  // (y resalta la card de YouTube); "Settings" abre la config completa.
+  // "Sign In" abre la configuración directamente en la pestaña de Sesiones
   function abrirConfigSesiones() {
-    abrirConfig();
-    const cuerpo = document.querySelector("#config-panel .modal-body");
-    const seccion = $("#config-seccion-sesiones");
-    if (cuerpo && seccion) {
-      // scroll directo del contenedor (scrollIntoView no siempre mueve
-      // el modal-body, que es el que tiene overflow-y:auto)
-      requestAnimationFrame(() => {
-        cuerpo.scrollTo({ top: seccion.offsetTop - 10, behavior: "smooth" });
-      });
-      const card = $("#sesion-login-youtube").closest(".session-card");
-      if (card) {
-        card.style.transition = "box-shadow 0.4s, border-color 0.4s";
-        card.style.boxShadow = "0 0 0 2px var(--primary)";
-        card.style.borderColor = "var(--primary)";
-        setTimeout(() => {
-          card.style.boxShadow = "";
-          card.style.borderColor = "";
-        }, 1800);
-      }
-    }
+    abrirConfig("sesiones");
   }
 
   // Catalogo ZonaLeros (pestana)
@@ -6604,6 +6782,10 @@
     const txt = $("#txt-drive-estado");
     const btnConectar = $("#btn-drive-conectar");
     const btnDesconectar = $("#btn-drive-desconectar");
+    const badgeCreds = $("#drive-creds-badge");
+    if (badgeCreds) {
+      badgeCreds.style.display = (drv && drv.tiene_credenciales) ? "inline-flex" : "none";
+    }
     if (!txt) return;
     if (drv && drv.conectado) {
       txt.textContent = t("config.drive.estado.conectado", { cuenta: drv.cuenta || "" });
@@ -7042,6 +7224,11 @@
     const txtEstadoUpdate = $("#txt-estado-update");
 
     // texto de estado del botón «Buscar actualizaciones» (Configuración)
+    const btnBuscarAct = $("#btn-buscar-actualizaciones");
+    if (btnBuscarAct && data.estado !== "comprobando") {
+      btnBuscarAct.disabled = false;
+      if (window._updateCheckTimer) { clearTimeout(window._updateCheckTimer); window._updateCheckTimer = null; }
+    }
     if (txtEstadoUpdate) {
       if (data.estado === "comprobando") {
         txtEstadoUpdate.textContent = t("config.update.buscando");
@@ -7051,8 +7238,12 @@
         txtEstadoUpdate.textContent = t("config.update.disponible", { v: data.version || "" });
       } else if (data.estado === "lista") {
         txtEstadoUpdate.textContent = t("config.update.lista", { v: data.version || "" });
+      } else if (data.estado === "portable") {
+        txtEstadoUpdate.textContent = "Versión portable (v" + (data.version || "") + "): instalá el Setup para auto-actualizar o bajá la nueva desde Releases.";
+      } else if (data.estado === "no-disponible") {
+        txtEstadoUpdate.textContent = "Auto-actualización disponible solo en la versión instalada.";
       } else if (data.estado === "error") {
-        txtEstadoUpdate.textContent = t("config.update.error");
+        txtEstadoUpdate.textContent = data.error ? ("Error: " + data.error) : t("config.update.error");
       }
     }
 
@@ -7171,7 +7362,15 @@
     btnBuscarAct.onclick = () => {
       const txt = $("#txt-estado-update");
       if (window.electronAPI && typeof window.electronAPI.comprobarActualizaciones === "function") {
+        btnBuscarAct.disabled = true;
         if (txt) txt.textContent = t("config.update.buscando");
+        if (window._updateCheckTimer) clearTimeout(window._updateCheckTimer);
+        window._updateCheckTimer = setTimeout(() => {
+          btnBuscarAct.disabled = false;
+          if (txt && txt.textContent === t("config.update.buscando")) {
+            txt.textContent = "No hubo respuesta del actualizador. Revisá tu conexión o probá de nuevo.";
+          }
+        }, 20000);
         window.electronAPI.comprobarActualizaciones();
       } else {
         if (txt) txt.textContent = t("config.update.solo_app");
@@ -7261,18 +7460,37 @@
     const titleEl = $("#yt-player-title");
     const channelEl = $("#yt-player-channel");
     const btnModo = $("#yt-btn-modo");
+    const btnCopiar = $("#yt-btn-copiar");
     const btnDl = $("#yt-btn-descargar");
     const dlMenu = $("#yt-dl-menu");
     const dlFeedback = $("#yt-dl-feedback");
     const btnCerrarPlayer = $("#yt-btn-cerrar-player");
     const modalBody = $("#yt-modal-body");
+    const moreWrap = $("#yt-more-wrap");
+    const btnMas = $("#yt-btn-mas");
 
     if (!modal || !btnAbrir) return;
 
     let videoActual = null;      // {id, titulo, canal, url, ...}
     let modoNativo = false;
+    let ultimaQuery = "";
+    let limiteActual = 12;
     let formatosCache = new Map(); // url -> {estado: 'cargando'|'ok'|'error', lista, error}
     let feedbackTimer = null;
+
+    const SVG_RAYO = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>';
+    const SVG_MUSICA = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>';
+    const SVG_VIDEO = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>';
+    const SVG_DL = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
+
+    if (btnCopiar) {
+      btnCopiar.onclick = () => {
+        if (!videoActual || !videoActual.url) return;
+        navigator.clipboard.writeText(videoActual.url).then(() => {
+          mostrarFeedbackDl("✓ Enlace copiado", false);
+        }).catch(() => {});
+      };
+    }
 
     function fmtDuracion(seg) {
       if (!seg || seg < 0) return "";
@@ -7414,17 +7632,17 @@
       const entry = formatosCache.get(url);
       dlMenu.innerHTML = "";
 
-      const addItem = (label, sub, formato) => {
+      const addItem = (svg, label, sub, formato) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "yt-dl-item";
-        b.innerHTML = `<span>${escapeHtml(label)}</span><span class="yt-dl-sub">${escapeHtml(sub || "")}</span>`;
+        b.innerHTML = `<span style="display:inline-flex;align-items:center;gap:7px;">${svg}<span>${escapeHtml(label)}</span></span><span class="yt-dl-sub">${escapeHtml(sub || "")}</span>`;
         b.onclick = () => encolarDesdeYouTube(url, formato, label);
         dlMenu.appendChild(b);
       };
 
-      addItem("⚡ Mejor calidad", "Auto MP4", "mejor");
-      addItem("🎵 Solo audio (MP3)", "Máx. bitrate", "audio");
+      addItem(SVG_RAYO, "Mejor calidad", "Auto MP4", "mejor");
+      addItem(SVG_MUSICA, "Solo audio (MP3)", "Máx. bitrate", "audio");
 
       const sep = document.createElement("div");
       sep.className = "yt-dl-sep";
@@ -7451,7 +7669,7 @@
           const et = f.etiqueta || f.resolucion || f.id || "Video";
           if (/solo audio|mp3/i.test(et)) return;
           const peso = f.tamano ? fmtBytes(f.tamano) : (f.peso || "");
-          addItem("🎬 " + et, peso, f.id || f.formato || "mejor");
+          addItem(SVG_VIDEO, et, peso, f.id || f.formato || "mejor");
         });
       }
     }
@@ -7549,7 +7767,7 @@
             <div class="yt-card-title" title="${escapeHtml(v.titulo)}">${escapeHtml(v.titulo)}</div>
             <div class="yt-card-meta">
               <span class="yt-card-ch">${escapeHtml(v.canal || "YouTube")}${vis ? " · " + escapeHtml(vis) : ""}</span>
-              <button type="button" class="btn btn-ghost btn-sm yt-quick-dl" title="Descargar mejor calidad" style="padding:3px 7px; font-size:11px;">⬇</button>
+              <button type="button" class="btn btn-ghost btn-sm yt-quick-dl" title="Descargar mejor calidad" style="padding:3px 7px; font-size:11px;">${SVG_DL}</button>
             </div>
           </div>
         `;
@@ -7566,39 +7784,61 @@
       });
     }
 
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const q = inpQuery.value.trim();
-      if (!q) return;
+    async function ejecutarBusquedaYt(q, limite) {
       btnBuscar.disabled = true;
+      if (btnMas) btnMas.disabled = true;
       mostrarAvisoYt("Buscando en YouTube…", false);
-      grid.innerHTML = `<div class="empty-state" style="grid-column:1 / -1; padding:32px 16px;"><div class="empty-title">Buscando "${escapeHtml(q)}"…</div></div>`;
+      if (limite <= 12) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1 / -1; padding:32px 16px;"><div class="empty-title">Buscando "${escapeHtml(q)}"…</div></div>`;
+      }
       try {
         const r = await fetch("/api/youtube/buscar", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query: q, limite: 12 })
+          body: JSON.stringify({ query: q, limite })
         });
         const d = await r.json().catch(() => ({}));
         if (!r.ok || d.error) {
           mostrarAvisoYt(d.error || "No se pudo buscar en YouTube", true);
-          renderResultados([]);
+          if (limite <= 12) renderResultados([]);
+          if (moreWrap) moreWrap.style.display = "none";
           return;
         }
         mostrarAvisoYt("", false);
         const lista = d.resultados || [];
         renderResultados(lista);
+        if (moreWrap) {
+          moreWrap.style.display = (lista.length >= limite && limite < 24 && !/youtube\.com|youtu\.be/i.test(q)) ? "flex" : "none";
+        }
         // Si pegó una URL directa de YouTube, abrir el reproductor al instante
         if (lista.length === 1 && /youtube\.com|youtu\.be/i.test(q)) {
           abrirVideo(lista[0]);
         }
       } catch (err) {
         mostrarAvisoYt("Error de conexión con el servidor local", true);
-        renderResultados([]);
+        if (limite <= 12) renderResultados([]);
       } finally {
         btnBuscar.disabled = false;
+        if (btnMas) btnMas.disabled = false;
       }
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const q = inpQuery.value.trim();
+      if (!q) return;
+      ultimaQuery = q;
+      limiteActual = 12;
+      await ejecutarBusquedaYt(ultimaQuery, limiteActual);
     });
+
+    if (btnMas) {
+      btnMas.onclick = async () => {
+        if (!ultimaQuery) return;
+        limiteActual = Math.min(24, limiteActual + 12);
+        await ejecutarBusquedaYt(ultimaQuery, limiteActual);
+      };
+    }
   })();
 
   // Aplicar tema guardado (o del sistema) al arrancar — antes de aplicar el

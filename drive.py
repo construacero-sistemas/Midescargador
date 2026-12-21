@@ -215,14 +215,18 @@ def _access_token():
 
 
 def estado():
-    """{conectado, cuenta, error} sin tocar la red si no hay token."""
+    """{conectado, cuenta, tiene_credenciales} sin tocar la red si no hay token."""
+    cid, secret = credenciales()
+    tiene_creds = bool(cid and secret)
     try:
         with open(_ruta_token(), encoding="utf-8") as f:
             t = json.load(f)
         return {"conectado": True,
-                "cuenta": t.get("cuenta") or "cuenta de Google"}
+                "cuenta": t.get("cuenta") or "cuenta de Google",
+                "tiene_credenciales": tiene_creds}
     except Exception:
-        return {"conectado": False, "cuenta": None}
+        return {"conectado": False, "cuenta": None,
+                "tiene_credenciales": tiene_creds}
 
 
 # ------------------------------------------------------- subida resumible

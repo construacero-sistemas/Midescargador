@@ -26,4 +26,8 @@ assert.strictEqual(
   estadoAlMostrar({ version: "2.5.0" }, "2.5.0"),
   null
 );
+assert.deepStrictEqual(
+  estadoAlMostrar({ version: "2.5.0" }, null, true),
+  { estado: "lista", version: "2.5.0" }
+);
 console.log("ok  updater: update-available muestra aviso automáticamente");

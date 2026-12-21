@@ -130,7 +130,8 @@ class TestOAuthFlujo(unittest.TestCase):
         self.assertEqual(t["refresh_token"], "rt-1")
         self.assertEqual(t["cuenta"], "yo@test.com")
         self.assertEqual(drive.estado(),
-                         {"conectado": True, "cuenta": "yo@test.com"})
+                         {"conectado": True, "cuenta": "yo@test.com",
+                          "tiene_credenciales": True})
 
     @mock.patch.object(urllib.request, "urlopen")
     def test_error_de_google_se_traduce(self, urlopen):
