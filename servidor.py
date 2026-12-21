@@ -1308,6 +1308,143 @@ def _formatos(url):
         ev.set()
 
 
+# ---------------------------------------------------- buscador y reproductor YouTube
+_YT_BUSQUEDA_CACHE = {}     # (query_lower, limite) -> (ts, resultados)
+_YT_BUSQUEDA_TTL = 600      # 10 minutos
+_YT_BUSQUEDA_LOCK = threading.Lock()
+
+
+def _yt_id_desde_url(url):
+    u = (url or "").strip()
+    m = re.search(
+        r"(?:youtube\.com/(?:watch\?.*?v=|shorts/|embed/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})",
+        u)
+    return m.group(1) if m else None
+
+
+def _youtube_buscar(query, limite=12):
+    """Busca videos en YouTube usando yt-dlp (sin API key ni cuotas).
+    Si el usuario pega una URL de YouTube, devuelve ese video directo."""
+    q = (query or "").strip()
+    if not q:
+        return {"error": "escribí qué querés buscar en YouTube"}
+    if not _ytdlp_disponible():
+        return {"error": "yt-dlp no está disponible"}
+    limite = max(1, min(int(limite or 12), 24))
+    clave = (q.lower(), limite)
+    with _YT_BUSQUEDA_LOCK:
+        hit = _YT_BUSQUEDA_CACHE.get(clave)
+        if hit and (time.time() - hit[0] < _YT_BUSQUEDA_TTL):
+            return {"resultados": hit[1]}
+
+    vid_directo = _yt_id_desde_url(q)
+    objetivo = f"https://www.youtube.com/watch?v={vid_directo}" if vid_directo else f"ytsearch{limite}:{q}"
+    cmd = _cmd_ytdlp() + [
+        "--dump-single-json", "--no-warnings", "--skip-download",
+    ]
+    if not vid_directo:
+        cmd.append("--flat-playlist")
+    else:
+        cmd.append("--no-playlist")
+    cmd.append(objetivo)
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
+    try:
+        r = subprocess.run(
+            cmd, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=30, env=env,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:
+        return {"error": "la búsqueda en YouTube tardó demasiado"}
+    except Exception as e:
+        return {"error": "no se pudo buscar en YouTube: %s" % e}
+    if r.returncode != 0 or not (r.stdout or "").strip():
+        det = ((r.stderr or "").strip().splitlines() or ["sin respuesta"])[-1][:180]
+        return {"error": "YouTube no devolvió resultados (%s)" % det}
+    try:
+        data = json.loads(r.stdout)
+    except Exception:
+        return {"error": "respuesta inválida de yt-dlp"}
+
+    entradas = data.get("entries") if isinstance(data.get("entries"), list) else [data]
+    resultados = []
+    for e in entradas:
+        if not isinstance(e, dict):
+            continue
+        vid = e.get("id") or _yt_id_desde_url(e.get("url") or e.get("webpage_url") or "")
+        if not vid or len(str(vid)) != 11:
+            continue
+        thumbs = e.get("thumbnails") or []
+        thumb = (e.get("thumbnail")
+                 or (thumbs[-1].get("url") if thumbs and isinstance(thumbs[-1], dict) else None)
+                 or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg")
+        resultados.append({
+            "id": str(vid),
+            "titulo": (e.get("title") or "Video de YouTube")[:160],
+            "canal": (e.get("channel") or e.get("uploader") or "")[:80],
+            "duracion": e.get("duration") if isinstance(e.get("duration"), (int, float)) else None,
+            "vistas": e.get("view_count") if isinstance(e.get("view_count"), (int, float)) else None,
+            "miniatura": thumb,
+            "url": f"https://www.youtube.com/watch?v={vid}",
+        })
+    with _YT_BUSQUEDA_LOCK:
+        _YT_BUSQUEDA_CACHE[clave] = (time.time(), resultados)
+        if len(_YT_BUSQUEDA_CACHE) > 60:
+            for k in list(_YT_BUSQUEDA_CACHE.keys())[:20]:
+                _YT_BUSQUEDA_CACHE.pop(k, None)
+    return {"resultados": resultados}
+
+
+def _youtube_stream(url):
+    """Obtiene una URL de stream MP4 directa (video+audio) para el reproductor
+    nativo sin anuncios. Usa cookies de sesión si están activas."""
+    vid = _yt_id_desde_url(url)
+    if not vid:
+        return {"error": "URL de YouTube no válida"}
+    if not _ytdlp_disponible():
+        return {"error": "yt-dlp no está disponible"}
+    canon = f"https://www.youtube.com/watch?v={vid}"
+    deno = _ruta_deno()
+    variantes = [
+        ["--extractor-args", "youtube:player_client=default,android"],
+        ["--extractor-args", "youtube:player_client=android"],
+        [],
+    ]
+    if cuenta._sesion_activa("youtube"):
+        variantes.insert(0, [
+            "--cookies", cuenta._ruta_cookies("youtube"),
+            "--extractor-args", "youtube:player_client=default,web_embedded",
+        ])
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
+    ultimo_err = "no se pudo obtener el stream"
+    for extra in variantes:
+        cmd = _cmd_ytdlp() + [
+            "--no-playlist", "--no-warnings",
+            "-f", "b[ext=mp4]/b[protocol^=http]/b",
+            "-g",
+        ]
+        if deno:
+            cmd += ["--js-runtimes", "deno:" + deno]
+        cmd += extra + [canon]
+        try:
+            r = subprocess.run(
+                cmd, capture_output=True, text=True, encoding="utf-8",
+                errors="replace", timeout=25, env=env,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if r.returncode == 0 and (r.stdout or "").strip():
+                stream_url = r.stdout.strip().splitlines()[0].strip()
+                if stream_url.startswith(("http://", "https://")):
+                    return {"url": stream_url, "video_id": vid}
+            if r.stderr:
+                ultimo_err = r.stderr.strip().splitlines()[-1][:180]
+        except subprocess.TimeoutExpired:
+            ultimo_err = "tiempo agotado al resolver el stream"
+        except Exception as e:
+            ultimo_err = str(e)[:180]
+    return {"error": ultimo_err}
+
+
 # ---------------------------------------------------- enlaces (ZonaLeros/PiviGames/KaranPC)
 # URLs que claramente no son una página de juego (imágenes, comprimidos...):
 # extraer enlaces de ellas lanzaría Chrome para nada.
@@ -3733,6 +3870,30 @@ class Manejador(BaseHTTPRequestHandler):
                 self._json(res, 422)
             else:
                 self._json({"formatos": res})
+        elif ruta == "/api/youtube/buscar":
+            q = (datos.get("query") or "").strip()
+            if not q:
+                self._json({"error": "falta query"}, 400)
+                return
+            try:
+                lim = int(datos.get("limite") or 12)
+            except (TypeError, ValueError):
+                lim = 12
+            res = _youtube_buscar(q, lim)
+            if res.get("error"):
+                self._json(res, 422)
+            else:
+                self._json(res)
+        elif ruta == "/api/youtube/stream":
+            url = (datos.get("url") or "").strip()
+            if not url:
+                self._json({"error": "falta url"}, 400)
+                return
+            res = _youtube_stream(url)
+            if res.get("error"):
+                self._json(res, 422)
+            else:
+                self._json(res)
         elif ruta == "/api/enlaces/escaneo":
             url = (datos.get("url") or "").strip()
             if not url:

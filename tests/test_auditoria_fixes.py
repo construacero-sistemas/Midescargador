@@ -134,6 +134,30 @@ class TestServidorFixes(unittest.TestCase):
         src = inspect.getsource(servidor._al_completar)
         self.assertIn("_drive_tras_completar", src)
 
+    def test_youtube_id_y_validaciones_api(self):
+        self.assertEqual(servidor._yt_id_desde_url("https://youtu.be/dQw4w9WgXcQ"), "dQw4w9WgXcQ")
+        self.assertEqual(servidor._yt_id_desde_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10"), "dQw4w9WgXcQ")
+        self.assertEqual(servidor._yt_id_desde_url("https://www.youtube.com/shorts/dQw4w9WgXcQ"), "dQw4w9WgXcQ")
+        self.assertIsNone(servidor._yt_id_desde_url("https://ejemplo.com/video"))
+
+        c = http.client.HTTPConnection("127.0.0.1", self.puerto, timeout=5)
+        try:
+            headers = {
+                "Content-Type": "application/json",
+                "X-MiDescargador-Token": servidor.TOKEN_API,
+            }
+            c.request("POST", "/api/youtube/buscar", json.dumps({"query": ""}), headers)
+            r = c.getresponse()
+            r.read()
+            self.assertEqual(r.status, 400)
+
+            c.request("POST", "/api/youtube/stream", json.dumps({"url": "https://ejemplo.com/no-yt"}), headers)
+            r2 = c.getresponse()
+            r2.read()
+            self.assertEqual(r2.status, 422)
+        finally:
+            c.close()
+
 
 if __name__ == "__main__":
     unittest.main()

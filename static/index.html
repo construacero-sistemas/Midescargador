@@ -2225,6 +2225,226 @@
       .download-meta { flex-direction: column; align-items: flex-start; }
       .download-actions { width: 100%; justify-content: flex-start; }
     }
+    /* ==========================================================================
+       YOUTUBE SEARCH + HYBRID PLAYER MODAL
+       ========================================================================== */
+    .yt-search-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .yt-search-input {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-input, var(--bg-surface));
+      color: var(--text-primary);
+      font-size: 14px;
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .yt-search-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+    .yt-player-wrap {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: visible;
+      margin-bottom: 18px;
+    }
+    .yt-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 54vh;
+      background: #000;
+      border-radius: 13px 13px 0 0;
+      overflow: hidden;
+    }
+    .yt-stage iframe,
+    .yt-stage video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #000;
+    }
+    .yt-player-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+    }
+    .yt-player-meta {
+      flex: 1 1 260px;
+      min-width: 0;
+    }
+    .yt-player-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .yt-player-channel {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+    .yt-player-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+    }
+    .yt-dl-wrap {
+      position: relative;
+      display: inline-flex;
+    }
+    .yt-dl-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      min-width: 245px;
+      max-height: 320px;
+      overflow-y: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+      padding: 6px;
+      z-index: 60;
+      display: none;
+    }
+    .yt-dl-menu.abierto { display: block; }
+    .yt-dl-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 13px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .yt-dl-item:hover {
+      background: var(--primary-glow);
+      color: var(--primary);
+    }
+    .yt-dl-item .yt-dl-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .yt-dl-sep {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 6px;
+    }
+    .yt-dl-status {
+      font-size: 12px;
+      padding: 8px 10px;
+      color: var(--text-secondary);
+    }
+    .yt-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 14px;
+    }
+    .yt-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      transition: transform .15s, border-color .15s, box-shadow .15s;
+    }
+    .yt-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--primary);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+    }
+    .yt-thumb-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #0f172a;
+      overflow: hidden;
+    }
+    .yt-thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .yt-dur {
+      position: absolute;
+      right: 6px;
+      bottom: 6px;
+      background: rgba(0, 0, 0, 0.82);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    .yt-card-body {
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+    .yt-card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .yt-card-meta {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-top: auto;
+    }
+    .yt-card-ch {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .yt-status-banner {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+      display: none;
+    }
   </style>
 </head>
 <body>
@@ -2293,6 +2513,15 @@
           <circle cx="7.5" cy="7.5" r="4.5"></circle>
         </svg>
         <span id="txt-sesion" data-i18n="sesion.pill.placeholder">Sesión: …</span>
+      </button>
+
+      <!-- YouTube Search & Player -->
+      <button class="nav-pill" id="btn-youtube-panel" title="Buscar y reproducir videos de YouTube">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="4" ry="4"></rect>
+          <polygon points="10 9 15 12 10 15 10 9" fill="#ef4444"></polygon>
+        </svg>
+        <span>YouTube</span>
       </button>
 
       <!-- Catalogo ZonaLeros -->
@@ -3445,6 +3674,87 @@
       </div>
       <video id="player-video" controls autoplay playsinline preload="metadata"
              style="width:100%; max-height:64vh; border-radius:10px; background:#000; display:block; outline:none;"></video>
+    </div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     YOUTUBE SEARCH & HYBRID PLAYER MODAL
+     ========================================================================== -->
+<div id="youtube-panel" class="modal-overlay" style="display:none;">
+  <div class="modal-card" style="max-width:1120px; width:96vw; max-height:92vh; display:flex; flex-direction:column;">
+    <div class="modal-header">
+      <div class="modal-title">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="4" ry="4"></rect>
+          <polygon points="10 9 15 12 10 15 10 9" fill="#ef4444"></polygon>
+        </svg>
+        <span>YouTube — Buscar, Ver y Descargar</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="btn-youtube-cerrar" title="Cerrar YouTube">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body" id="yt-modal-body" style="padding:16px 18px; overflow-y:auto; flex:1;">
+      <form id="yt-search-form" class="yt-search-bar">
+        <input type="text" id="yt-query" class="yt-search-input"
+               placeholder="Buscá videos, música o pegá un enlace de YouTube..."
+               autocomplete="off" />
+        <button type="submit" class="btn btn-primary" id="yt-btn-buscar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <span>Buscar</span>
+        </button>
+      </form>
+
+      <div id="yt-aviso" class="yt-status-banner"></div>
+
+      <!-- Reproductor híbrido (oculto hasta elegir un video) -->
+      <div id="yt-player-wrap" class="yt-player-wrap" style="display:none;">
+        <div class="yt-stage">
+          <iframe id="yt-iframe"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                  allowfullscreen
+                  referrerpolicy="strict-origin-when-cross-origin"></iframe>
+          <video id="yt-native-video" controls autoplay playsinline style="display:none;"></video>
+        </div>
+        <div class="yt-player-bar">
+          <div class="yt-player-meta">
+            <div id="yt-player-title" class="yt-player-title"></div>
+            <div id="yt-player-channel" class="yt-player-channel"></div>
+          </div>
+          <div class="yt-player-actions">
+            <span id="yt-dl-feedback" style="font-size:12px; font-weight:600; color:#22c55e; display:none;"></span>
+            <button type="button" class="btn btn-secondary btn-sm" id="yt-btn-modo" title="Alternar entre YouTube y reproductor nativo sin anuncios">
+              Sin anuncios (nativo)
+            </button>
+            <div class="yt-dl-wrap">
+              <button type="button" class="btn btn-primary btn-sm" id="yt-btn-descargar">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Descargar ▾</span>
+              </button>
+              <div id="yt-dl-menu" class="yt-dl-menu"></div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="yt-btn-cerrar-player" title="Ocultar reproductor">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grilla de resultados -->
+      <div id="yt-resultados" class="yt-grid">
+        <div class="empty-state" style="grid-column:1 / -1; padding:36px 16px;">
+          <div class="empty-title">Buscador y reproductor de YouTube</div>
+          <div class="empty-desc">Escribí arriba lo que quieras buscar (o pegá un enlace) para reproducirlo aquí y descargarlo en la calidad que elijas.</div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -6921,6 +7231,364 @@
       if (temaActual() === "auto") aplicarTema("auto");
     });
   }
+
+  // ==========================================================================
+  // YOUTUBE SEARCH + HYBRID PLAYER + EXTENSION-STYLE DOWNLOADER
+  // ==========================================================================
+  (function () {
+    const modal = $("#youtube-panel");
+    const btnAbrir = $("#btn-youtube-panel");
+    const btnCerrar = $("#btn-youtube-cerrar");
+    const form = $("#yt-search-form");
+    const inpQuery = $("#yt-query");
+    const btnBuscar = $("#yt-btn-buscar");
+    const aviso = $("#yt-aviso");
+    const grid = $("#yt-resultados");
+    const playerWrap = $("#yt-player-wrap");
+    const iframe = $("#yt-iframe");
+    const nativeVid = $("#yt-native-video");
+    const titleEl = $("#yt-player-title");
+    const channelEl = $("#yt-player-channel");
+    const btnModo = $("#yt-btn-modo");
+    const btnDl = $("#yt-btn-descargar");
+    const dlMenu = $("#yt-dl-menu");
+    const dlFeedback = $("#yt-dl-feedback");
+    const btnCerrarPlayer = $("#yt-btn-cerrar-player");
+    const modalBody = $("#yt-modal-body");
+
+    if (!modal || !btnAbrir) return;
+
+    let videoActual = null;      // {id, titulo, canal, url, ...}
+    let modoNativo = false;
+    let formatosCache = new Map(); // url -> {estado: 'cargando'|'ok'|'error', lista, error}
+    let feedbackTimer = null;
+
+    function fmtDuracion(seg) {
+      if (!seg || seg < 0) return "";
+      seg = Math.floor(seg);
+      const h = Math.floor(seg / 3600);
+      const m = Math.floor((seg % 3600) / 60);
+      const s = seg % 60;
+      const pad = n => String(n).padStart(2, "0");
+      return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+    }
+
+    function fmtVistas(v) {
+      if (!v || v < 0) return "";
+      if (v >= 1e9) return (v / 1e9).toFixed(1).replace(/\.0$/, "") + "B vistas";
+      if (v >= 1e6) return (v / 1e6).toFixed(1).replace(/\.0$/, "") + "M vistas";
+      if (v >= 1e3) return (v / 1e3).toFixed(1).replace(/\.0$/, "") + "K vistas";
+      return v + " vistas";
+    }
+
+    function mostrarAvisoYt(texto, esError) {
+      if (!texto) { aviso.style.display = "none"; return; }
+      aviso.textContent = texto;
+      aviso.style.display = "block";
+      aviso.style.color = esError ? "#f87171" : "var(--text-secondary)";
+      aviso.style.borderColor = esError ? "rgba(248,113,113,0.45)" : "var(--border)";
+    }
+
+    function mostrarFeedbackDl(texto, esError) {
+      if (feedbackTimer) clearTimeout(feedbackTimer);
+      dlFeedback.textContent = texto;
+      dlFeedback.style.color = esError ? "#f87171" : "#22c55e";
+      dlFeedback.style.display = "inline";
+      feedbackTimer = setTimeout(() => { dlFeedback.style.display = "none"; }, 3500);
+    }
+
+    function detenerReproductor() {
+      iframe.src = "about:blank";
+      iframe.style.display = "block";
+      nativeVid.pause();
+      nativeVid.removeAttribute("src");
+      nativeVid.load();
+      nativeVid.style.display = "none";
+      modoNativo = false;
+      btnModo.textContent = "Sin anuncios (nativo)";
+      btnModo.disabled = false;
+      dlMenu.classList.remove("abierto");
+    }
+
+    function cerrarModal() {
+      detenerReproductor();
+      playerWrap.style.display = "none";
+      videoActual = null;
+      modal.style.display = "none";
+    }
+
+    function abrirModal() {
+      modal.style.display = "flex";
+      setTimeout(() => inpQuery.focus(), 40);
+    }
+
+    btnAbrir.onclick = abrirModal;
+    btnCerrar.onclick = cerrarModal;
+    btnCerrarPlayer.onclick = () => {
+      detenerReproductor();
+      playerWrap.style.display = "none";
+      videoActual = null;
+    };
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) cerrarModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modal.style.display === "flex") cerrarModal();
+    });
+    document.addEventListener("click", (e) => {
+      if (!dlMenu.classList.contains("abierto")) return;
+      if (!dlMenu.contains(e.target) && !btnDl.contains(e.target)) {
+        dlMenu.classList.remove("abierto");
+      }
+    });
+
+    async function precargarFormatos(url) {
+      const prev = formatosCache.get(url);
+      if (prev && (prev.estado === "cargando" || prev.estado === "ok")) return;
+      formatosCache.set(url, { estado: "cargando", lista: [] });
+      if (videoActual && videoActual.url === url && dlMenu.classList.contains("abierto")) {
+        renderMenuDescarga();
+      }
+      try {
+        const r = await fetch("/api/formatos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || d.error) {
+          formatosCache.set(url, { estado: "error", lista: [], error: d.error || "Error consultando calidades" });
+        } else {
+          formatosCache.set(url, { estado: "ok", lista: d.formatos || [] });
+        }
+      } catch (e) {
+        formatosCache.set(url, { estado: "error", lista: [], error: e.message || "Sin conexión" });
+      }
+      if (videoActual && videoActual.url === url && dlMenu.classList.contains("abierto")) {
+        renderMenuDescarga();
+      }
+    }
+
+    async function encolarDesdeYouTube(url, formato, etiqueta) {
+      dlMenu.classList.remove("abierto");
+      const seg = Math.max(1, Math.min(32, parseInt($("#segmentos").value) || 8));
+      const lim = parseInt($("#limite-tarea").value || "0", 10) || 0;
+      try {
+        const r = await fetch("/api/descargar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url,
+            segmentos: seg,
+            carpeta: carpetaSeleccionada(),
+            formato: formato || "mejor",
+            limite_kbps: lim
+          })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          mostrarFeedbackDl("✕ " + (d.error || "No se pudo encolar"), true);
+          return;
+        }
+        mostrarFeedbackDl("✓ En cola (" + (etiqueta || "Mejor") + ")", false);
+        refrescar();
+      } catch (e) {
+        mostrarFeedbackDl("✕ Error de conexión", true);
+      }
+    }
+
+    function renderMenuDescarga() {
+      if (!videoActual) return;
+      const url = videoActual.url;
+      const entry = formatosCache.get(url);
+      dlMenu.innerHTML = "";
+
+      const addItem = (label, sub, formato) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "yt-dl-item";
+        b.innerHTML = `<span>${escapeHtml(label)}</span><span class="yt-dl-sub">${escapeHtml(sub || "")}</span>`;
+        b.onclick = () => encolarDesdeYouTube(url, formato, label);
+        dlMenu.appendChild(b);
+      };
+
+      addItem("⚡ Mejor calidad", "Auto MP4", "mejor");
+      addItem("🎵 Solo audio (MP3)", "Máx. bitrate", "audio");
+
+      const sep = document.createElement("div");
+      sep.className = "yt-dl-sep";
+      dlMenu.appendChild(sep);
+
+      if (!entry || entry.estado === "cargando") {
+        const st = document.createElement("div");
+        st.className = "yt-dl-status";
+        st.textContent = "Consultando resoluciones disponibles…";
+        dlMenu.appendChild(st);
+      } else if (entry.estado === "error") {
+        const st = document.createElement("div");
+        st.className = "yt-dl-status";
+        st.style.color = "#f87171";
+        st.textContent = entry.error || "No se pudieron listar calidades";
+        dlMenu.appendChild(st);
+      } else if (!entry.lista.length) {
+        const st = document.createElement("div");
+        st.className = "yt-dl-status";
+        st.textContent = "Sin resoluciones extra (usá Mejor calidad)";
+        dlMenu.appendChild(st);
+      } else {
+        entry.lista.forEach(f => {
+          const et = f.etiqueta || f.resolucion || f.id || "Video";
+          if (/solo audio|mp3/i.test(et)) return;
+          const peso = f.tamano ? fmtBytes(f.tamano) : (f.peso || "");
+          addItem("🎬 " + et, peso, f.id || f.formato || "mejor");
+        });
+      }
+    }
+
+    btnDl.onclick = () => {
+      if (!videoActual) return;
+      const abrir = !dlMenu.classList.contains("abierto");
+      dlMenu.classList.toggle("abierto", abrir);
+      if (abrir) {
+        precargarFormatos(videoActual.url);
+        renderMenuDescarga();
+      }
+    };
+
+    function abrirVideo(v) {
+      detenerReproductor();
+      videoActual = v;
+      titleEl.textContent = v.titulo || "Video de YouTube";
+      channelEl.textContent = [v.canal, fmtVistas(v.vistas), fmtDuracion(v.duracion)].filter(Boolean).join(" · ");
+      playerWrap.style.display = "block";
+      iframe.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(v.id) + "?autoplay=1&rel=0";
+      iframe.style.display = "block";
+      nativeVid.style.display = "none";
+      modoNativo = false;
+      btnModo.textContent = "Sin anuncios (nativo)";
+      mostrarAvisoYt("", false);
+      precargarFormatos(v.url);
+      if (modalBody) modalBody.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    btnModo.onclick = async () => {
+      if (!videoActual) return;
+      if (modoNativo) {
+        // volver al embed instantáneo de YouTube
+        nativeVid.pause();
+        nativeVid.removeAttribute("src");
+        nativeVid.load();
+        nativeVid.style.display = "none";
+        iframe.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(videoActual.id) + "?autoplay=1&rel=0";
+        iframe.style.display = "block";
+        modoNativo = false;
+        btnModo.textContent = "Sin anuncios (nativo)";
+        mostrarAvisoYt("", false);
+        return;
+      }
+      // cambiar a stream directo vía yt-dlp (sin anuncios)
+      btnModo.disabled = true;
+      btnModo.textContent = "Cargando stream…";
+      mostrarAvisoYt("Obteniendo stream directo sin anuncios…", false);
+      try {
+        const r = await fetch("/api/youtube/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: videoActual.url })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.url) {
+          mostrarAvisoYt(d.error || "No se pudo cargar el stream nativo", true);
+          btnModo.textContent = "Sin anuncios (nativo)";
+          return;
+        }
+        iframe.src = "about:blank";
+        iframe.style.display = "none";
+        nativeVid.src = d.url;
+        nativeVid.style.display = "block";
+        nativeVid.play().catch(() => {});
+        modoNativo = true;
+        btnModo.textContent = "Volver a YouTube";
+        mostrarAvisoYt("", false);
+      } catch (e) {
+        mostrarAvisoYt("Error cargando stream: " + (e.message || e), true);
+        btnModo.textContent = "Sin anuncios (nativo)";
+      } finally {
+        btnModo.disabled = false;
+      }
+    };
+
+    function renderResultados(lista) {
+      grid.innerHTML = "";
+      if (!lista || !lista.length) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1 / -1; padding:32px 16px;"><div class="empty-title">Sin resultados</div><div class="empty-desc">Probá con otras palabras clave o pegá un enlace directo de YouTube.</div></div>`;
+        return;
+      }
+      lista.forEach(v => {
+        const card = document.createElement("div");
+        card.className = "yt-card";
+        const dur = fmtDuracion(v.duracion);
+        const vis = fmtVistas(v.vistas);
+        card.innerHTML = `
+          <div class="yt-thumb-wrap">
+            <img src="${escapeHtml(v.miniatura || "")}" alt="" loading="lazy" />
+            ${dur ? `<span class="yt-dur">${escapeHtml(dur)}</span>` : ""}
+          </div>
+          <div class="yt-card-body">
+            <div class="yt-card-title" title="${escapeHtml(v.titulo)}">${escapeHtml(v.titulo)}</div>
+            <div class="yt-card-meta">
+              <span class="yt-card-ch">${escapeHtml(v.canal || "YouTube")}${vis ? " · " + escapeHtml(vis) : ""}</span>
+              <button type="button" class="btn btn-ghost btn-sm yt-quick-dl" title="Descargar mejor calidad" style="padding:3px 7px; font-size:11px;">⬇</button>
+            </div>
+          </div>
+        `;
+        card.addEventListener("click", (e) => {
+          if (e.target.closest(".yt-quick-dl")) {
+            e.stopPropagation();
+            encolarDesdeYouTube(v.url, "mejor", "Mejor");
+            mostrarAvisoYt("✓ Agregado a la cola: " + v.titulo, false);
+            return;
+          }
+          abrirVideo(v);
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const q = inpQuery.value.trim();
+      if (!q) return;
+      btnBuscar.disabled = true;
+      mostrarAvisoYt("Buscando en YouTube…", false);
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1 / -1; padding:32px 16px;"><div class="empty-title">Buscando "${escapeHtml(q)}"…</div></div>`;
+      try {
+        const r = await fetch("/api/youtube/buscar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: q, limite: 12 })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || d.error) {
+          mostrarAvisoYt(d.error || "No se pudo buscar en YouTube", true);
+          renderResultados([]);
+          return;
+        }
+        mostrarAvisoYt("", false);
+        const lista = d.resultados || [];
+        renderResultados(lista);
+        // Si pegó una URL directa de YouTube, abrir el reproductor al instante
+        if (lista.length === 1 && /youtube\.com|youtu\.be/i.test(q)) {
+          abrirVideo(lista[0]);
+        }
+      } catch (err) {
+        mostrarAvisoYt("Error de conexión con el servidor local", true);
+        renderResultados([]);
+      } finally {
+        btnBuscar.disabled = false;
+      }
+    });
+  })();
 
   // Aplicar tema guardado (o del sistema) al arrancar — antes de aplicar el
   // idioma para que el primer render ya tenga el fondo correcto.
