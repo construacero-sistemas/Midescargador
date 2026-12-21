@@ -519,14 +519,6 @@
     };
 
     ov.appendChild(btn);
-
-    // reposicionar al hacer scroll/redimensionar mientras esté visible
-    document.addEventListener("scroll", () => {
-      if (ov.classList.contains("dentro")) posicionar(ov, video);
-    }, { passive: true });
-    window.addEventListener("resize", () => {
-      if (ov.classList.contains("dentro")) posicionar(ov, video);
-    });
     document.documentElement.appendChild(ov);
     return ov;
   }
@@ -564,6 +556,7 @@
         if (ov.classList.contains("dentro")) posicionar(ov, v);
       });
       obs.observe(v);
+      ov._mdmResizeObs = obs;
       v.addEventListener("loadedmetadata", () => {
         if (ov.classList.contains("dentro")) posicionar(ov, v);
       }, { once: true });
@@ -571,7 +564,13 @@
 
     // limpiar videos que la página eliminó (SPA: YouTube, Instagram...)
     for (const [v, ov] of ovs) {
-      if (!v.isConnected) { ov.remove(); ovs.delete(v); }
+      if (!v.isConnected) {
+        if (ov._mdmResizeObs) {
+          try { ov._mdmResizeObs.disconnect(); } catch (_e) {}
+        }
+        ov.remove();
+        ovs.delete(v);
+      }
     }
 
     prefetchPrincipal();
@@ -587,14 +586,25 @@
   function arrancarOverlays() {
     if (overlaysActivos) return;
     overlaysActivos = true;
+    const reposicionarActivos = () => {
+      for (const [v, ov] of ovs) {
+        if (ov.classList.contains("dentro")) posicionar(ov, v);
+      }
+    };
+    document.addEventListener("scroll", reposicionarActivos, { passive: true });
+    window.addEventListener("resize", reposicionarActivos);
     document.addEventListener("mousemove", (e) => {
       alMover(e.clientX, e.clientY);
     }, { passive: true });
     document.addEventListener("mouseleave", ocultarTodos);
     procesar();
-    const mo = new MutationObserver(() => procesar());
+    let moTimer = null;
+    const mo = new MutationObserver(() => {
+      if (moTimer) return;
+      moTimer = setTimeout(() => { moTimer = null; procesar(); }, 250);
+    });
     mo.observe(document.documentElement, { childList: true, subtree: true });
-    setInterval(() => procesar(), 1500);
+    setInterval(() => procesar(), 2000);
   }
   function vigilarVideo() {
     if (document.querySelector("video")) { arrancarOverlays(); return; }
@@ -641,7 +651,7 @@
     });
     chrome.storage.onChanged.addListener((cambios, area) => {
       if (area === "local" && cambios.mdm_modo_captura) {
-        modoCaptura = cambios.mdm_modo_captura.nuevoValor === "preguntar"
+        modoCaptura = cambios.mdm_modo_captura.newValue === "preguntar"
           ? "preguntar" : "auto";
       }
     });
@@ -649,6 +659,7 @@
 
   // ---- selector "¿Cómo descargar?" (modo preguntar) ----
   let elegir = null;
+  let elegirUrl = null;
   let elegirRecienAbierta = false;
 
   function descargarConNavegador(url) {
@@ -664,6 +675,7 @@
   }
 
   function mostrarElegir(x, y, url) {
+    elegirUrl = url;
     if (!elegir) {
       elegir = document.createElement("div");
       elegir.className = "mdm-elegir";
@@ -678,9 +690,11 @@
         const op = ev.target.closest ? ev.target.closest("[data-el]") : null;
         if (!op) return;
         const que = op.dataset.el;
+        const destinoUrl = elegirUrl;
         ocultarElegir();
-        if (que === "mdm") enviarCaptura(url, "elegido");
-        else if (que === "nav") descargarConNavegador(url);
+        if (!destinoUrl) return;
+        if (que === "mdm") enviarCaptura(destinoUrl, "elegido");
+        else if (que === "nav") descargarConNavegador(destinoUrl);
       });
     }
     elegir.style.left = Math.max(4, Math.min(x, window.innerWidth - 240)) + "px";

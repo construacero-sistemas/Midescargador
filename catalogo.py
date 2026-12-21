@@ -118,23 +118,23 @@ def _log(mensaje):
         _BITACORA.append(linea)
         if len(_BITACORA) > _MAX_BITACORA:
             del _BITACORA[:len(_BITACORA) - _MAX_BITACORA]
-    try:
-        if _RUTA_LOG:
-            if os.path.exists(_RUTA_LOG) and \
-                    os.path.getsize(_RUTA_LOG) > _RUTA_LOG_MAX:
-                with open(_RUTA_LOG, "w", encoding="utf-8") as f:
-                    f.write(linea + "\n")
-            else:
-                with open(_RUTA_LOG, "a", encoding="utf-8") as f:
-                    f.write(linea + "\n")
-    except Exception:
-        pass   # el log en disco es lo de menos
+        try:
+            if _RUTA_LOG:
+                if os.path.exists(_RUTA_LOG) and \
+                        os.path.getsize(_RUTA_LOG) > _RUTA_LOG_MAX:
+                    with open(_RUTA_LOG, "w", encoding="utf-8") as f:
+                        f.write(linea + "\n")
+                else:
+                    with open(_RUTA_LOG, "a", encoding="utf-8") as f:
+                        f.write(linea + "\n")
+        except Exception:
+            pass   # el log en disco es lo de menos
     return linea
 
 class Catalogo:
     def __init__(self, root):
         self.root = root
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._progreso = {"items": {}}
         self._ruta_progreso = os.path.join(root, "progreso.json")
         self._detener = False
@@ -187,14 +187,15 @@ class Catalogo:
             return list(datos) if datos else None
 
     def _guardar(self):
-        try:
-            os.makedirs(self.root, exist_ok=True)
-            tmp = self._ruta_progreso + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(self._progreso, f, ensure_ascii=False, indent=1)
-            os.replace(tmp, self._ruta_progreso)
-        except Exception:
-            pass
+        with self._lock:
+            try:
+                os.makedirs(self.root, exist_ok=True)
+                tmp = self._ruta_progreso + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(self._progreso, f, ensure_ascii=False, indent=1)
+                os.replace(tmp, self._ruta_progreso)
+            except Exception:
+                pass
 
     def _es_pendiente(self, it):
         st = it.get("estado", "pendiente")
@@ -276,18 +277,13 @@ class Catalogo:
 
     # ---------------- control ----------------
     def iniciar(self, revisar=False):
-        if self.corriendo():
-            _log("ya hay una corrida en curso")
-            return
-        self._detener = False
-        _log("iniciando catálogo")
-        if revisar:
-            # revisar re-recorre TODOS los índices: limpiar las marcas para
-            # que ninguna categoría se salte aunque ya estuviera enumerada.
-            # Además devuelve los DESCARTADOS a la cola: es la palanca para
-            # recuperar ítems que fallaron 2+ veces (p. ej. los juegos que
-            # Cloudflare no dejó procesar en corridas anteriores).
-            with self._lock:
+        with self._lock:
+            if self.corriendo():
+                _log("ya hay una corrida en curso")
+                return
+            self._detener = False
+            _log("iniciando catálogo")
+            if revisar:
                 self._progreso["enumerado"] = {}
                 reseteados = 0
                 for it in self._progreso["items"].values():
@@ -297,12 +293,12 @@ class Catalogo:
                         it.pop("error", None)
                         reseteados += 1
                 self._guardar()
-            if reseteados:
-                _log("revisar: %d ítems descartados vuelven a la cola"
-                     % reseteados)
-        self._hilo = threading.Thread(
-            target=self._correr, kwargs={"revisar": bool(revisar)}, daemon=True)
-        self._hilo.start()
+                if reseteados:
+                    _log("revisar: %d ítems descartados vuelven a la cola"
+                         % reseteados)
+            self._hilo = threading.Thread(
+                target=self._correr, kwargs={"revisar": bool(revisar)}, daemon=True)
+            self._hilo.start()
 
     def pausar(self):
         self._detener = True
@@ -502,6 +498,9 @@ class Catalogo:
                 if ok and nuevos:
                     for u in nuevos:
                         q.put(u)
+            elif cat == "series_ep":
+                titulo, error = self._extraer_ficha_episodio(cdp, url, carpeta)
+                ok = not error
             else:
                 titulo, error = self._extraer_ficha(cdp, url, cat, carpeta)
                 ok = not error
@@ -702,7 +701,8 @@ class Catalogo:
                 const t = (h.innerText || "").trim();
                 if (!/^(minimos|recomendados|requisitos?)/i.test(t)) continue;
                 const div = h.parentElement;
-                const texto = (div ? div.innerText : "").replace(new RegExp("^" + t), "").trim();
+                const raw = (div ? div.innerText : "");
+                const texto = (raw.startsWith(t) ? raw.slice(t.length) : raw).trim();
                 const lineas = texto.split("\n").map(x => x.trim()).filter(Boolean);
                 if (lineas.length) out.requisitos.push({titulo: t, lineas: lineas});
             }
@@ -712,12 +712,13 @@ class Catalogo:
 
     # ---------------- guardado ----------------
     def _carpeta_unica(self, carpeta):
-        if not os.path.exists(carpeta):
-            return carpeta
-        base, n = carpeta, 2
-        while os.path.exists(base + "-%d" % n):
-            n += 1
-        return base + "-%d" % n
+        with self._lock:
+            if not os.path.exists(carpeta):
+                return carpeta
+            base, n = carpeta, 2
+            while os.path.exists(base + "-%d" % n):
+                n += 1
+            return base + "-%d" % n
 
     def _guardar_ficha(self, cdp, carpeta, url, datos, servidores):
         try:

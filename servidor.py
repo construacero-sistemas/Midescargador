@@ -19,10 +19,12 @@ API:
 """
 
 import hmac
+import html as _html
 import json
 import os
 import re
 import secrets
+import shutil
 import sys
 import time
 import traceback
@@ -191,7 +193,7 @@ def _log_api(metodo, ruta, exc):
     reportar. Las desconexiones del cliente (pipe roto) no se registran.
     """
     try:
-        if isinstance(exc, (BrokenPipeError, ConnectionResetError)):
+        if isinstance(exc, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)):
             return
         ts = time.strftime("%Y-%m-%d %H:%M:%S")
         tb = traceback.format_exc().strip().splitlines()[-4:]
@@ -500,22 +502,29 @@ def _cargar_config():
     _aplicar_limite_global()
 
 
+_CONFIG_IO_LOCK = threading.Lock()
+
+
 def _guardar_config():
-    """Persiste la configuración actual a config.json."""
+    """Persiste la configuración actual a config.json (escritura atómica)."""
     try:
-        with open(CONFIG_RUTA, "w", encoding="utf-8") as f:
-            json.dump({
-                "organizar": ORGANIZAR_POR_TIPO,
-                "max_simultaneas": MAX_SIMULTANEAS,
-                "descompresion_auto": DESCOMPRESION_AUTO,
-                "password_descompresion": PASSWORD_DESCOMPRESION,
-                "limite_kbps": LIMITE_VELOCIDAD_KBPS,
-                "catalogo_carpeta": CATALOGO_CARPETA,
-                "drive_subir_auto": DRIVE_SUBIR_AUTO,
-                "drive_modo": DRIVE_MODO,
-                "zonaleros_servidores": list(ZONA_SERVIDORES),
-                "zonaleros_auto": ZONA_AUTO,
-            }, f, ensure_ascii=False, indent=2)
+        datos = {
+            "organizar": ORGANIZAR_POR_TIPO,
+            "max_simultaneas": MAX_SIMULTANEAS,
+            "descompresion_auto": DESCOMPRESION_AUTO,
+            "password_descompresion": PASSWORD_DESCOMPRESION,
+            "limite_kbps": LIMITE_VELOCIDAD_KBPS,
+            "catalogo_carpeta": CATALOGO_CARPETA,
+            "drive_subir_auto": DRIVE_SUBIR_AUTO,
+            "drive_modo": DRIVE_MODO,
+            "zonaleros_servidores": list(ZONA_SERVIDORES),
+            "zonaleros_auto": ZONA_AUTO,
+        }
+        tmp = CONFIG_RUTA + ".tmp"
+        with _CONFIG_IO_LOCK:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(datos, f, ensure_ascii=False, indent=2)
+            os.replace(tmp, CONFIG_RUTA)
     except Exception:
         pass
 
@@ -665,27 +674,9 @@ def _subir_drive_hilo(tid):
         _subir_a_drive(tid)
     except Exception as e:
         try:
-            log("subida a Drive falló: " + str(e)[:200])
+            _log_servidor("subida a Drive falló: " + str(e)[:200])
         except Exception:
             pass
-
-
-def _al_completar(trabajo):
-    """Wrapper del hook de descarga terminada: organiza por tipo y, si la
-    subida automática a Drive está activa, lanza la subida en segundo plano."""
-    try:
-        _organizar(trabajo)
-    except Exception:
-        pass
-    try:
-        _drive_tras_completar(trabajo)
-    except Exception:
-        pass
-
-
-motor.on_completada = _al_completar    # y aquí cuando termina bien
-mega.on_error = _registrar_error        # mega avisa aquí cuando algo falla
-mega.on_completada = _al_completar
 
 
 def _al_error(trabajo):
@@ -1603,18 +1594,20 @@ def _enlaces_lanzar(url, urls_seleccionadas=None, servidores_seleccionados=None)
         return {"error": ("esa URL es un archivo o imagen, no una página de "
                           "juego. Pega la URL de la página "
                           "(ej. .../juegos-pc/<nombre-del-juego>).")}
-    with _ENLACES_LOCK:
-        if url in _ENLACES_CACHE:
-            ts, r = _ENLACES_CACHE[url]
-            if time.time() - ts < _ENLACES_TTL:
-                # selección explícita manda; si no, filtro configurado de
-                # ZonaLeros (None para páginas que no son de zona-leros)
-                filtro = servidores_seleccionados or _servidores_zona(url)
-                if filtro:
+    if not urls_seleccionadas:
+        with _ENLACES_LOCK:
+            if url in _ENLACES_CACHE:
+                ts, r = _ENLACES_CACHE[url]
+                if time.time() - ts < _ENLACES_TTL:
+                    # selección explícita manda; si no, filtro configurado de
+                    # ZonaLeros (None para páginas que no son de zona-leros)
+                    filtro = servidores_seleccionados or _servidores_zona(url)
                     r = dict(r)
-                    r["servidores"] = _filtrar_servidores(
-                        r.get("servidores") or [], filtro)
-                return r
+                    if filtro:
+                        r["servidores"] = _filtrar_servidores(
+                            r.get("servidores") or [], filtro)
+                    _auto_encolar_zona(url, r)
+                    return r
     # si ya hay una extracción en curso de esta misma url, reusa la tarea
     for tid, t in list(_ENLACES_TAREAS.items()):
         if t.get("url") == url and t["estado"] == "trabajando":
@@ -2589,17 +2582,17 @@ class _TrabajoYtdlp:
         if (self.estado == "completa" and self._nombre_generico()
                 and not getattr(self, "_titulo_intentado", False)):
             self._titulo_intentado = True   # solo un intento por tarea
-            try:
-                titulo = self._obtener_titulo()
-                if titulo:
-                    self.nombre = titulo
-                    # Marca que el nombre cambió para que estado() persista
-                    # la cola FUERA del lock (progreso() corre bajo
-                    # GESTOR._lock y _guardar_cola() toma ese mismo lock ->
-                    # deadlock si se llama acá).
-                    self._nombre_corregido = True
-            except Exception:
-                pass
+            # resolver en segundo plano para NO bloquear GESTOR._lock durante
+            # GET /api/estado (yt-dlp puede tardar varios segundos)
+            def _resolver_titulo_bg():
+                try:
+                    titulo = self._obtener_titulo()
+                    if titulo:
+                        self.nombre = titulo
+                        self._nombre_corregido = True
+                except Exception:
+                    pass
+            threading.Thread(target=_resolver_titulo_bg, daemon=True).start()
         # si el archivo ya se guardó, la categoría real está en self.categoria
         categoria = getattr(self, "categoria", None) or _categoria(self.nombre)
         total = self.total
@@ -2904,11 +2897,12 @@ class Gestor:
         _init_reintentos(t)
         with self._lock:
             self.trabajos[t.id] = t
-        if iniciar_auto:
-            t.estado = "en cola"
-            _procesar_cola()
-        else:
-            t.estado = "en cola"
+        if t.estado != "error":
+            if iniciar_auto:
+                t.estado = "en cola"
+                _procesar_cola()
+            else:
+                t.estado = "en cola"
         _guardar_cola()
         return t.id
 
@@ -2972,7 +2966,7 @@ class Gestor:
         # depuración inteligente: borra los fragmentos de la descarga borrada
         nombre = getattr(t, "nombre", None)
         if nombre:
-            motor.borrar_parts_de(nombre)
+            motor.borrar_parts_de(nombre, tid=getattr(t, "id", None))
             try:
                 destino = os.path.join(getattr(t, "carpeta", ""), nombre)
                 if destino.endswith(".part") and os.path.exists(destino):
@@ -3089,7 +3083,7 @@ class Gestor:
         destino_mp3 = os.path.join(destino, os.path.basename(mp3))
         try:
             if os.path.abspath(mp3) != os.path.abspath(destino_mp3):
-                os.replace(mp3, destino_mp3)
+                shutil.move(mp3, destino_mp3)
         except OSError as e:
             shutil.rmtree(tmpdir, ignore_errors=True)
             return False, "no se pudo mover el mp3: %s" % e
@@ -3109,6 +3103,9 @@ class Gestor:
 
 
 GESTOR = Gestor()
+
+
+_COLA_IO_LOCK = threading.Lock()
 
 
 def _guardar_cola():
@@ -3156,8 +3153,11 @@ def _guardar_cola():
                     e["formato"] = t.formato
                     e["conexiones"] = t.conexiones
                 datos.append(e)
-        with open(_RUTA_COLA, "w", encoding="utf-8") as f:
-            json.dump(datos, f, ensure_ascii=False)
+        tmp = _RUTA_COLA + ".tmp"
+        with _COLA_IO_LOCK:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(datos, f, ensure_ascii=False)
+            os.replace(tmp, _RUTA_COLA)
     except Exception:
         pass
 
@@ -3302,13 +3302,14 @@ def _procesar_cola():
         _guardar_cola()
 
 
-def _encolar_lote(urls, segmentos, origen=None, limite_kbps=0):
+def _encolar_lote(urls, segmentos, origen=None, limite_kbps=0, carpeta=None):
     """Cada URL se convierte en una tarjeta visible con estado "en cola".
     Si hay hueco en el máximo de simultáneas, arrancan ya; si no, esperan
     su turno. Devuelve el número de URLs aceptadas."""
     for url in urls:
-        GESTOR.agregar(url, segmentos=segmentos, iniciar_auto=False,
-                       origen=origen, limite_kbps=limite_kbps)
+        GESTOR.agregar(url, segmentos=segmentos, carpeta=carpeta,
+                       iniciar_auto=False, origen=origen,
+                       limite_kbps=limite_kbps)
     _procesar_cola()
     return len(urls)
 
@@ -3440,6 +3441,10 @@ def _al_completar(trabajo):
     try:
         _descomprimir_si_aplica(trabajo)
         _reintentar_descompresiones()
+    except Exception:
+        pass
+    try:
+        _drive_tras_completar(trabajo)
     except Exception:
         pass
     # una descarga terminó (o falló): entra la siguiente de la cola
@@ -3603,29 +3608,31 @@ class Manejador(BaseHTTPRequestHandler):
                           "background:#111622;color:#e5e7eb;display:flex;"
                           "align-items:center;justify-content:center;height:100vh;'>"
                           "<div style='text-align:center'><h2>No se pudo conectar "
-                          "Google Drive</h2><p>" + (error or "sin código") +
+                          "Google Drive</h2><p>" + _html.escape(error or "sin código", quote=True) +
                           "</p></div></body></html>")
             else:
                 try:
                     # "cuenta" es el módulo global (sesiones YouTube/TikTok):
                     # no ensombrecerlo acá o /api/sesion rompe con
                     # UnboundLocalError en toda _api_get.
-                    nombre_cuenta = drive.intercambiar_codigo(code)
+                    state = (qs.get("state") or [""])[0]
+                    nombre_cuenta = drive.intercambiar_codigo(code, state=state)
                     cuerpo = ("<html><body style='font-family:sans-serif;"
                               "background:#111622;color:#e5e7eb;display:flex;"
                               "align-items:center;justify-content:center;height:100vh;'>"
                               "<div style='text-align:center'><h2>✓ Conectado: " +
-                              nombre_cuenta + "</h2><p>Ya podés cerrar esta pestaña.</p>"
+                              _html.escape(str(nombre_cuenta), quote=True) + "</h2><p>Ya podés cerrar esta pestaña.</p>"
                               "</div></body></html>")
                 except Exception as e:
                     cuerpo = ("<html><body style='font-family:sans-serif;"
                               "background:#111622;color:#f87171;display:flex;"
                               "align-items:center;justify-content:center;height:100vh;'>"
                               "<div style='text-align:center'><h2>Error al conectar</h2>"
-                              "<p>" + str(e)[:300] + "</p></div></body></html>")
+                              "<p>" + _html.escape(str(e)[:300], quote=True) + "</p></div></body></html>")
             b = cuerpo.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
             self.send_header("Content-Length", str(len(b)))
             self.end_headers()
             self.wfile.write(b)
@@ -3750,18 +3757,16 @@ class Manejador(BaseHTTPRequestHandler):
             self._json(_catalogo().estado_publico())
         elif ruta == "/api/catalogo/pausar":
             _catalogo().pausar()
-            # sin respuesta el cliente ve "socket hang up" (la bandeja y
-            # _catalogoAccion esperan un JSON)
-            self._json({"ok": True})
+            d = _catalogo().estado_publico()
+            d["ok"] = True
+            d["carpeta"] = CATALOGO_CARPETA
+            self._json(d)
         elif ruta == "/api/catalogo/rescatar":
             # rescate sin re-escanear: descartados → pendiente (la próxima
             # reanudación los procesa primero, por prioridad de categoría)
             n = _catalogo().rescatar_descartados()
             d = _catalogo().estado_publico()
             d["rescatados"] = n
-            d["carpeta"] = CATALOGO_CARPETA
-            self._json(d)
-            d = _catalogo().estado_publico()
             d["carpeta"] = CATALOGO_CARPETA
             self._json(d)
         elif ruta == "/api/catalogo/carpeta":
@@ -3787,7 +3792,8 @@ class Manejador(BaseHTTPRequestHandler):
             urls = datos.get("urls") or []
             if isinstance(urls, str):
                 urls = [u.strip() for u in urls.splitlines() if u.strip()]
-            urls = [u.strip() for u in urls if u and u.strip().startswith(("http://", "https://"))]
+            urls = [u.strip() for u in urls
+                    if u and u.strip().lower().startswith(("http://", "https://", "magnet:"))]
             if not urls:
                 self._json({"error": "no hay enlaces válidos"}, 400)
                 return
@@ -3800,7 +3806,8 @@ class Manejador(BaseHTTPRequestHandler):
             except (TypeError, ValueError):
                 lim_lote = 0
             n = _encolar_lote(urls, seg, origen=datos.get("origen"),
-                              limite_kbps=lim_lote)
+                              limite_kbps=lim_lote,
+                              carpeta=datos.get("carpeta"))
             self._json({"ok": True, "encolados": n,
                         "pendientes": len(_en_cola()),
                         "descargando": _hay_activa()})
@@ -4072,12 +4079,15 @@ class Manejador(BaseHTTPRequestHandler):
 
 
 def _detener_trabajos_al_salir():
-    """Al salir el backend (cierre o crash), cancela todos los trabajos
-    activos para que sus subprocesos (aria2c, yt-dlp) no queden huérfanos
-    descargando en segundo plano."""
+    """Al salir el backend (cierre o crash), detiene los trabajos activos
+    para que sus subprocesos (aria2c, yt-dlp) no queden huérfanos, pero
+    CONSERVANDO los fragmentos .part de descargas directas para poder reanudar."""
     for t in list(GESTOR.trabajos.values()):
         try:
-            t.cancelar()
+            if hasattr(t, "detener_al_salir"):
+                t.detener_al_salir()
+            elif hasattr(t, "_terminar"):
+                t._terminar()
         except Exception:
             pass
 

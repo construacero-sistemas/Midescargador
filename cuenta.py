@@ -119,6 +119,17 @@ def _cerrar_chrome_login():
     zonaleros._restaurar_cookies_si_danadas()
 
 
+def _dominio_coincide(dominio, permitidos):
+    d = (dominio or "").strip().lower().lstrip(".")
+    if not d:
+        return False
+    for p in permitidos:
+        p = p.strip().lower().lstrip(".")
+        if d == p or d.endswith("." + p):
+            return True
+    return False
+
+
 def _lanzar_visible(url, plataforma):
     """Lanza Chrome (perfil real, ventana visible) y devuelve (ws_url, err)."""
     if _ws is None:
@@ -126,6 +137,10 @@ def _lanzar_visible(url, plataforma):
     if zonaleros._chrome_corriendo():
         return None, ("Chrome está abierto: ciérralo para poder iniciar "
                       "sesión con el perfil real")
+    if getattr(zonaleros, "_perfil_usa_abe", None) and zonaleros._perfil_usa_abe("Default"):
+        return None, getattr(
+            zonaleros, "_MENSAJE_ABE",
+            "Chrome usa cifrado App-Bound (v20): usá 'Exportar sesión' desde la extensión.")
     ruta = zonaleros._ruta_chrome()
     perfil = zonaleros._crear_junction()
     if not ruta or not perfil:
@@ -157,6 +172,7 @@ def _lanzar_visible(url, plataforma):
         except Exception:
             pass
         time.sleep(1)
+    _cerrar_chrome_login()
     return None, "Chrome no respondió"
 
 
@@ -190,8 +206,7 @@ def _leer_y_guardar(ws, plataforma):
     r = cmd("Network.getAllCookies")
     cookies = (r.get("result") or {}).get("cookies") or []
     relevantes = [c for c in cookies
-                  if any(d in (c.get("domain") or "")
-                         for d in cfg["dominios"])]
+                  if _dominio_coincide(c.get("domain"), cfg["dominios"])]
     if not relevantes:
         return False, False, False
     # señal de que el usuario TERMINÓ el login en Google (cookies de sesión
@@ -203,7 +218,8 @@ def _leer_y_guardar(ws, plataforma):
     # YouTube): si capturamos apenas aparecen las 3P, el login sigue en curso
     # y el archivo quedaría incompleto (yt-dlp lo trataría como anónimo)
     hay_sesion = _hay_sesion_cookies(relevantes, cfg)
-    _escribir_cookies(plataforma, relevantes)
+    if hay_sesion:
+        _escribir_cookies(plataforma, relevantes)
     return True, hay_sesion, google_listo
 
 
@@ -215,24 +231,27 @@ def _escribir_cookies(plataforma, relevantes):
     cfg = _config(plataforma)
     os.makedirs(os.path.dirname(cfg["ruta"]), exist_ok=True)
     lineas = ["# Netscape HTTP Cookie File"]
+
+    def _limpio(v):
+        return str(v or "").replace("\r", "").replace("\n", "").replace("\t", "")
+
     for c in relevantes:
-        # Formato Netscape: si el dominio no lleva punto inicial es una cookie
-        # host-only y su flag de dominio debe ser FALSE; si lleva punto (cookie
-        # de subdominio) se conserva el punto y el flag es TRUE. Antes se
-        # quitaba el punto y se escribía TRUE siempre: http.cookiejar de Python
-        # (que usa yt-dlp) rechaza ese archivo como inválido y la sesión 🔑
-        # nunca llegaba a usarse.
-        d = c.get("domain") or ""
+        d = _limpio(c.get("domain") or "")
         subdominio = d.startswith(".")
         if not subdominio:
             d = d.lstrip(".")
+        exp = int(c.get("expires") or 0)
+        if exp < 0:
+            exp = 0
         lineas.append("\t".join([
-            d, "TRUE" if subdominio else "FALSE", c.get("path", "/"),
+            d, "TRUE" if subdominio else "FALSE", _limpio(c.get("path", "/")),
             "TRUE" if c.get("secure") else "FALSE",
-            str(int(c.get("expires") or 0)), c.get("name", ""),
-            c.get("value", "")]))
-    with open(cfg["ruta"], "w", encoding="utf-8") as f:
+            str(exp), _limpio(c.get("name", "")),
+            _limpio(c.get("value", ""))]))
+    tmp = cfg["ruta"] + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         f.write("\n".join(lineas) + "\n")
+    os.replace(tmp, cfg["ruta"])
     # el archivo cambió: forzar re-validación en vivo la próxima vez
     _VALIDACION_CACHE.pop(plataforma, None)
     return True
@@ -245,8 +264,7 @@ def exportar(cookies, plataforma="youtube"):
     YouTube. Devuelve un dict para el endpoint /api/sesion/exportar."""
     cfg = _config(plataforma)
     relevantes = [c for c in (cookies or [])
-                  if any(d in (c.get("domain") or "")
-                         for d in cfg["dominios"])]
+                  if _dominio_coincide(c.get("domain"), cfg["dominios"])]
     if not relevantes:
         return {"ok": False,
                 "error": "no se recibieron cookies de la plataforma"}
@@ -282,7 +300,7 @@ def _sesion_activa(plataforma="youtube"):
             return False
         import http.cookiejar
         cj = http.cookiejar.MozillaCookieJar()
-        cj.load(cfg["ruta"])
+        cj.load(cfg["ruta"], ignore_discard=True)
         return _hay_sesion_cookies(
             [{"name": c.name} for c in cj], cfg)
     except Exception:
@@ -536,17 +554,23 @@ def _leer_cookies_perfil(nombre):
     if not os.path.isfile(db):
         return []
     import shutil, sqlite3, tempfile
-    tmp = tempfile.mktemp(prefix="md_perfil_", suffix=".db")
+    fd, tmp = tempfile.mkstemp(prefix="md_perfil_", suffix=".db")
+    os.close(fd)
+    con = None
     try:
         shutil.copy2(db, tmp)
         con = sqlite3.connect(tmp)
         rows = con.execute(
             "SELECT name, host_key, expires_utc FROM cookies").fetchall()
-        con.close()
         return rows
     except Exception:
         return []
     finally:
+        if con is not None:
+            try:
+                con.close()
+            except Exception:
+                pass
         try:
             if os.path.exists(tmp):
                 os.remove(tmp)
@@ -611,9 +635,11 @@ def invalidar(plataforma="youtube"):
 
 def borrar(plataforma="youtube"):
     cfg = _config(plataforma)
+    _VALIDACION_CACHE.pop(plataforma, None)
     try:
-        if os.path.exists(cfg["ruta"]):
-            os.remove(cfg["ruta"])
+        for ruta in (cfg["ruta"], cfg["ruta"] + ".rotada"):
+            if os.path.exists(ruta):
+                os.remove(ruta)
         return {"ok": True}
     except OSError as e:
         return {"ok": False, "error": str(e)}

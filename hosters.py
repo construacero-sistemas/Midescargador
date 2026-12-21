@@ -250,6 +250,8 @@ def _extraer_fireload(url):
                            "(¿archivo borrado?)")
     token = tm.group(1) if tm else ""
     dlink = dm.group(1)
+    if not str(dlink).lower().startswith(("http://", "https://")):
+        raise RuntimeError("fireload devolvió un enlace inválido")
 
     # pedir el dlink con sesión + token CSRF -> 206 con URL real
     cab = {"User-Agent": UA, "Referer": url, "Accept": "*/*",
@@ -258,19 +260,19 @@ def _extraer_fireload(url):
         cab["X-CSRF-Token"] = token
     req = urllib.request.Request(dlink, headers=cab)
     try:
-        r = op.open(req, timeout=TIMEOUT)
-        r.read(1)
-        directa = r.geturl()
-        nombre = None
-        cd = r.headers.get("Content-Disposition", "")
-        m = re.search(r"filename\*?=(?:UTF-8'')?\"?([^\";]+)\"?", cd, re.I)
-        if m:
-            nombre = urllib.parse.unquote(m.group(1))
-        tam = None
-        cr = r.headers.get("Content-Range", "")
-        m = re.search(r"/(\d+)$", cr)
-        if m:
-            tam = int(m.group(1))
+        with op.open(req, timeout=TIMEOUT) as r:
+            r.read(1)
+            directa = r.geturl()
+            nombre = None
+            cd = r.headers.get("Content-Disposition", "")
+            m = re.search(r"filename\*?=(?:UTF-8'')?\"?([^\";]+)\"?", cd, re.I)
+            if m:
+                nombre = urllib.parse.unquote(m.group(1))
+            tam = None
+            cr = r.headers.get("Content-Range", "")
+            m = re.search(r"/(\d+)$", cr)
+            if m:
+                tam = int(m.group(1))
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"fireload falló al generar la descarga (HTTP {e.code})") from e
     except Exception as e:
@@ -375,6 +377,7 @@ def _extraer_megaup(url):
                 cdp.cerrar()
             except Exception:
                 pass
+        zonaleros._finalizar()
 
 
 def _extraer_mediafire(url):
@@ -813,7 +816,7 @@ def _extraer_fuckingfast(url):
         # fetch de /download?t=<token> dentro del contexto del navegador:
         # la respuesta redirige a la URL firmada real del archivo
         expr = (
-            "fetch('/" + path + "', {method:'GET', credentials:'include', "
+            "fetch(" + json.dumps("/" + path) + ", {method:'GET', credentials:'include', "
             "redirect:'follow'})"
             ".then(r => ({status: r.status, url: r.url, "
             "ctype: r.headers.get('content-type'), "
@@ -833,14 +836,17 @@ def _extraer_fuckingfast(url):
         m2 = re.search(r"filename\*?=(?:UTF-8''|\"?)([^\";]+)", disp)
         if m2:
             nombre = urllib.parse.unquote(m2.group(1).strip('"'))
+        clen_raw = info.get("clen")
+        tam = int(clen_raw) if clen_raw is not None and str(clen_raw).isdigit() else None
         return {"url": info["url"], "nombre": nombre,
-                "tamano": info.get("clen"), "pagina": url}
+                "tamano": tam, "pagina": url}
     finally:
         if cdp:
             try:
                 cdp.cerrar()
             except Exception:
                 pass
+        zonaleros._finalizar()
 
 
 def _extraer_1fichier(url):
@@ -893,8 +899,8 @@ def _extraer_1fichier(url):
             "1fichier no entregó el enlace de descarga "
             "(¿archivo borrado o requiere cuenta?)")
     directa = m.group(1)
-    if not directa.startswith("https"):
-        directa = "https:" + directa  # forzar TLS
+    if directa.lower().startswith("http://"):
+        directa = "https://" + directa[7:]  # forzar TLS
 
     # nombre y tamaño de la página inicial (los trae en el título)
     nombre = None

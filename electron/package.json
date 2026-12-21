@@ -7,9 +7,9 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist": "node ../build_mei/sync-version.js && electron-builder --win",
-    "dist:portable": "node ../build_mei/sync-version.js && electron-builder --win portable",
-    "postinstall": "node ../build_mei/sync-version.js"
+    "dist": "node ../scripts/sync-version.js && electron-builder --win",
+    "dist:portable": "node ../scripts/sync-version.js && electron-builder --win portable",
+    "postinstall": "node ../scripts/sync-version.js"
   },
   "devDependencies": {
     "electron": "^31.7.7",

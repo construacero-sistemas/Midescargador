@@ -156,11 +156,21 @@
         if (d.error) { panel.innerHTML = `<div class="error-banner">${escapeHtml(d.error)}</div>`; return; }
         if (d.servidores) { mostrarEnlaces(d); return; }
         if (!d.tarea) { panel.innerHTML = `<div class="error-banner">${t("enlaces.respuesta")}</div>`; return; }
-        const ini = Date.now();
+        let fallosPoll = 0;
         while (true) {
           await new Promise(res => setTimeout(res, 1500));
           const rr = await fetch("/api/enlaces/estado?tarea=" + encodeURIComponent(d.tarea));
+          if (!rr.ok) {
+            fallosPoll++;
+            if (rr.status === 404 || fallosPoll >= 5) {
+              panel.innerHTML = `<div class="error-banner">${escapeHtml(t("enlaces.sinresultados"))}</div>`;
+              break;
+            }
+            continue;
+          }
+          fallosPoll = 0;
           const e = await rr.json();
+          if (e.error) { panel.innerHTML = `<div class="error-banner">${escapeHtml(e.error)}</div>`; break; }
           if (e.parcial && e.parcial.servidores) mostrarEnlaces(e.parcial, true);
           if (e.estado === "listo") { if (e.resultado && !e.resultado.error) mostrarEnlaces(e.resultado); else panel.innerHTML = `<div class="error-banner">${escapeHtml((e.resultado || {}).error || t("enlaces.sinresultados"))}</div>`; break; }
         }
@@ -170,6 +180,8 @@
     async function analizarEnlaceNormal() {
       const url = $("#url").value.trim();
       if (!url) return verEnlaces();
+      const btnEnlaces = $("#btn-enlaces");
+      if (btnEnlaces) btnEnlaces.disabled = true;
       const panel = $("#panel-analisis-enlaces");
       panel.style.display = "block";
       panel.innerHTML = `<div class="empty-state" style="padding:24px"><div class="empty-title">Analizando enlace…</div><div class="empty-desc">Obteniendo temporadas y episodios sin resolver todavía todos los servidores.</div></div>`;
@@ -179,10 +191,26 @@
         if (d.error) { renderAnalisisEnlaces(d); return; }
         if (d.tipo === "flujo_actual") return verEnlaces();
         tareaAnalisisEnlaces = d.tarea;
+        let fallosPoll = 0;
         while (tareaAnalisisEnlaces) {
           await new Promise(res => setTimeout(res, 1200));
           const rr = await fetch("/api/enlaces/estado?tarea=" + encodeURIComponent(tareaAnalisisEnlaces));
+          if (!rr.ok) {
+            fallosPoll++;
+            if (rr.status === 404 || fallosPoll >= 5) {
+              tareaAnalisisEnlaces = null;
+              renderAnalisisEnlaces({error: "No se pudo consultar el estado del análisis."});
+              break;
+            }
+            continue;
+          }
+          fallosPoll = 0;
           const e = await rr.json();
+          if (e.error) {
+            tareaAnalisisEnlaces = null;
+            renderAnalisisEnlaces({error: e.error});
+            break;
+          }
           if (e.estado === "listo") {
             tareaAnalisisEnlaces = null;
             const res = e.resultado;
@@ -198,6 +226,8 @@
         }
       } catch (e) {
         renderAnalisisEnlaces({error: "No se pudo completar el análisis: " + e.message});
+      } finally {
+        if (btnEnlaces) btnEnlaces.disabled = false;
       }
     }
 

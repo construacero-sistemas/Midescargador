@@ -2030,9 +2030,13 @@
       color: var(--text-muted);
     }
 
-    /* estado (texto de feedback) alineado a la derecha de la fila */
+    /* estado (texto de feedback) alineado a la derecha de la fila.
+       base 220px + wrap: si no queda lugar en la línea de los botones,
+       baja a su propia línea en vez de desbordar la tarjeta. */
     .config-status {
-      flex: 0 1 auto;
+      flex: 1 1 220px;
+      min-width: 200px;
+      overflow-wrap: anywhere;
       font-size: 12px;
       color: var(--text-secondary);
       line-height: 1.4;
@@ -2100,6 +2104,11 @@
       gap: 13px;
       min-width: 0;
     }
+    /* el wrapper del texto debe poder encoger para que el estado
+       envuelva en vez de empujar/superponerse a los botones */
+    .session-card-left > div:last-child {
+      min-width: 0;
+    }
 
     .session-logo {
       width: 42px;
@@ -2127,7 +2136,7 @@
       font-size: 12px;
       color: var(--text-secondary);
       margin-top: 2px;
-      white-space: nowrap;
+      white-space: normal;
     }
 
     .session-card-actions {
@@ -2844,7 +2853,7 @@
               </svg>
               <span data-i18n="config.update.buscar">Buscar actualizaciones</span>
             </button>
-            <span id="txt-estado-update" class="config-status" style="flex:1;"></span>
+            <span id="txt-estado-update" class="config-status"></span>
           </div>
         </div>
       </div>
@@ -2872,16 +2881,18 @@
         <div class="config-row">
           <div class="config-row-label" data-i18n="config.zona.auto">Descarga automática al extraer enlaces de ZonaLeros</div>
           <div class="config-row-control" style="flex:0 0 auto;">
-            <label class="switch">
-              <input type="checkbox" id="config-zona-auto" />
-              <span class="slider"></span>
+            <label class="switch-wrapper">
+              <div class="switch-toggle">
+                <input type="checkbox" id="config-zona-auto" />
+                <span class="switch-track"></span>
+              </div>
             </label>
           </div>
         </div>
         <div class="config-row">
           <div class="config-row-label">&nbsp;</div>
           <div class="config-row-control">
-            <span id="config-zona-estado" class="config-status" style="flex:1;"></span>
+            <span id="config-zona-estado" class="config-status"></span>
           </div>
         </div>
       </div>
@@ -2927,15 +2938,17 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
               <span data-i18n="config.drive.desconectar">Desconectar</span>
             </button>
-            <span id="txt-drive-estado" class="config-status" style="flex:1;"></span>
+            <span id="txt-drive-estado" class="config-status"></span>
           </div>
         </div>
         <div class="config-row">
           <div class="config-row-label" data-i18n="config.drive.auto">Subir automáticamente cada descarga terminada a Drive</div>
           <div class="config-row-control" style="flex:0 0 auto;">
-            <label class="switch">
-              <input type="checkbox" id="drive-subir-auto" />
-              <span class="slider"></span>
+            <label class="switch-wrapper">
+              <div class="switch-toggle">
+                <input type="checkbox" id="drive-subir-auto" />
+                <span class="switch-track"></span>
+              </div>
             </label>
           </div>
         </div>
@@ -3450,6 +3463,16 @@
     const _orig = window.fetch;
     window.fetch = function (url, opts) {
       opts = opts || {};
+      let mismoOrigen = false;
+      try {
+        const uStr = typeof url === "string" ? url : (url && url.url) || "";
+        mismoOrigen = new URL(uStr, location.origin).origin === location.origin;
+      } catch (_e) {
+        mismoOrigen = false;
+      }
+      if (!mismoOrigen) {
+        return _orig(url, opts);
+      }
       const headers = new Headers(opts.headers || {});
       if (!headers.has("X-MiDescargador-Token")) {
         headers.set("X-MiDescargador-Token", _t);
@@ -4568,10 +4591,15 @@
     }
   });
 
+  let refrescandoEstado = false;
   async function refrescar() {
+    if (refrescandoEstado) return;
+    refrescandoEstado = true;
     try {
       const r = await fetchConTimeout("/api/estado");
+      if (!r.ok) throw new Error("HTTP " + r.status);
       const lista = await r.json();
+      if (!Array.isArray(lista)) throw new Error("respuesta inválida");
       fallosServidor = 0;
       ocultarServidorCaido();
       $("#count-descargas").textContent = lista.length;
@@ -4625,6 +4653,8 @@
       if (fallosServidor >= 2) {
         mostrarServidorCaido(t("aviso.servidor"));
       }
+    } finally {
+      refrescandoEstado = false;
     }
   }
 
@@ -5255,10 +5285,11 @@
             : (nombre || t("enlaces.archivo", { n: numParte }));
           const cleanUrl = url.replace(/^https?:\/\/(www\.)?/, '');
           const shortUrl = subtituloEnlace((typeof e === 'object') ? e : null, url);
+          const urlAttr = encodeURIComponent(url).replace(/'/g, '%27');
           const marcado = enlaceMarcado(url);
           html += `
             <div class="part-chip">
-              <input type="checkbox" class="sel-enlace" ${marcado ? "checked" : ""} title="${t("enlaces.marcado.title")}" onchange="toggleEnlaceSel('${encodeURIComponent(url)}')" onclick="event.stopPropagation()">
+              <input type="checkbox" class="sel-enlace" ${marcado ? "checked" : ""} title="${t("enlaces.marcado.title")}" onchange="toggleEnlaceSel('${urlAttr}')" onclick="event.stopPropagation()">
               <div class="part-chip-info">
                 <div class="part-chip-title">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${meta.color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -5270,13 +5301,13 @@
                 <span class="part-chip-sub" title="${escapeHtml(url)}">${escapeHtml(shortUrl)}</span>
               </div>
               <div class="part-chip-actions">
-                <button class="btn-part-action copy-btn" title="${t("enlaces.copiar.title")}" onclick="copiarAlPortapapeles('${encodeURIComponent(url)}', this)">
+                <button class="btn-part-action copy-btn" title="${t("enlaces.copiar.title")}" onclick="copiarAlPortapapeles('${urlAttr}', this)">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                   </svg>
                 </button>
-                <button class="btn-part-action" title="${t("enlaces.descargar.title", { etiqueta: escapeHtml(etiqueta) })}" onclick="descargarEnlace('${encodeURIComponent(url)}')">
+                <button class="btn-part-action" title="${t("enlaces.descargar.title", { etiqueta: escapeHtml(etiqueta) })}" onclick="descargarEnlace('${urlAttr}')">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                     <polyline points="7 10 12 15 17 10"></polyline>
@@ -5298,18 +5329,19 @@
           const etiqueta = parte > 0
             ? (total ? t("enlaces.parte_de", { n: parte, total }) : t("enlaces.parte", { n: parte }))
             : (nombre || t("enlaces.archivo", { n: pIdx + 1 }));
+          const urlAttr = encodeURIComponent(url).replace(/'/g, '%27');
           const marcado = enlaceMarcado(url);
           html += `
             <div class="part-row-detail">
-              <input type="checkbox" class="sel-enlace" ${marcado ? "checked" : ""} title="${t("enlaces.marcado.title")}" onchange="toggleEnlaceSel('${encodeURIComponent(url)}')" onclick="event.stopPropagation()">
+              <input type="checkbox" class="sel-enlace" ${marcado ? "checked" : ""} title="${t("enlaces.marcado.title")}" onchange="toggleEnlaceSel('${urlAttr}')" onclick="event.stopPropagation()">
               <span style="font-weight:700; font-size:12px; color:var(--text-secondary); min-width:110px; max-width:280px; word-break:break-all;">${escapeHtml(etiqueta)}:</span>
               <span class="part-row-url" title="${escapeHtml(url)}">${escapeHtml(subtituloEnlace((typeof e === 'object') ? e : null, url))}</span>
               ${badgeEstado(url)}
               <div style="display:flex; gap:6px; flex-shrink:0;">
-                <button class="btn btn-ghost btn-sm" onclick="copiarAlPortapapeles('${encodeURIComponent(url)}', this)">
+                <button class="btn btn-ghost btn-sm" onclick="copiarAlPortapapeles('${urlAttr}', this)">
                   ${t("enlaces.copiar")}
                 </button>
-                <button class="btn btn-secondary btn-sm" onclick="descargarEnlace('${encodeURIComponent(url)}')">
+                <button class="btn btn-secondary btn-sm" onclick="descargarEnlace('${urlAttr}')">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                     <polyline points="7 10 12 15 17 10"></polyline>
@@ -5593,7 +5625,8 @@
     const reanudar = !activo && d.pendientes > 0;
     btnRe.style.display = reanudar ? "inline-flex" : "none";
     $("#catalogo-estado-txt").textContent = estadoCatalogoTexto(d);
-    if (d.carpeta) $("#catalogo-carpeta-input").value = d.carpeta;
+    const inpCat = $("#catalogo-carpeta-input");
+    if (d.carpeta && inpCat && document.activeElement !== inpCat) inpCat.value = d.carpeta;
     const j = d.juegos || {};
     const p = d.peliculas || {};
     const s = d.series || {};
@@ -5701,9 +5734,12 @@
   };
 
   catalogoPoll();
-  setInterval(catalogoPoll, 3000);
+  setInterval(() => {
+    const p = $("#catalogo-panel");
+    if (p && p.style.display === "flex") catalogoPoll();
+  }, 3000);
   function urlsDelCampo() {
-    return $("#url").value.split(/\r?\n/).map(s => s.trim()).filter(u => /^https?:\/\//.test(u));
+    return $("#url").value.split(/\r?\n/).map(s => s.trim()).filter(u => /^(https?:\/\/|magnet:\?)/i.test(u));
   }
 
   async function descargar() {
@@ -5755,6 +5791,8 @@
       $("#aviso-calidad").style.display = "none";
       actualizarChipsYVisibilidad();
       refrescar();
+    } catch (e) {
+      mostrarAvisoCalidad(t("error.generico", { msg: (e && e.message) || t("error.desconocido") }), true);
     } finally {
       btn.disabled = false;
     }
@@ -5802,9 +5840,13 @@
     const avisoZona = $("#aviso-zona");
     const esZonaLerosSolo = urls.length === 1 && /zona-leros\.com/i.test(urls[0] || "");
     if (esZonaLerosSolo) {
-      const pwd = $("#password-descompresion").value.trim();
+      const pwdEl = $("#password-descompresion");
+      const pwd = pwdEl.value.trim();
       if (!pwd || pwd.toLowerCase() === PASSWORD_ZONA) {
-        $("#password-descompresion").value = PASSWORD_ZONA;
+        if (pwdEl.value !== PASSWORD_ZONA) {
+          pwdEl.value = PASSWORD_ZONA;
+          pwdEl.dispatchEvent(new Event("change"));
+        }
       }
       avisoZona.style.display = "flex";
       avisoZona.querySelector("span").innerHTML = t("aviso.zona.zona");
@@ -5922,7 +5964,7 @@
       const rec = completos.find(p => p.recomendado) || completos[0];
       if (rec) {
         $("#sesion-aviso-texto").innerHTML = t("sesion.perfiles.aviso",
-          { perfil: rec.perfil });
+          { perfil: escapeHtml(rec.perfil) });
         aviso.style.display = "flex";
       } else {
         aviso.style.display = "none";
@@ -6273,16 +6315,17 @@
           mostrarAvisoCalidad(d.error || t("accion.error"), true);
           return;
         }
+        actualizarEstadoDrive(d.drive);
         const txt = $("#txt-drive-estado");
         if (txt) txt.textContent = t("config.drive.estado.guardado");
         mostrarAvisoCalidad(t("config.drive.ok"), false);
-        actualizarEstadoDrive(d.drive);
       } catch (e) {
         mostrarAvisoCalidad(t("accion.error"), true);
       }
     };
   }
 
+  let _driveOauthIv = null;
   const btnDriveConectar = $("#btn-drive-conectar");
   if (btnDriveConectar) {
     btnDriveConectar.onclick = async () => {
@@ -6295,17 +6338,19 @@
           if (txt) txt.textContent = (d && d.error) || t("accion.error");
           return;
         }
-        window.open(d.url, "_blank");
+        window.open(d.url, "_blank", "noopener,noreferrer");
         // la pestaña de Google redirige a /api/drive/oauth que intercambia
         // el código; sondeamos el estado hasta que quede conectado
+        if (_driveOauthIv) clearInterval(_driveOauthIv);
         const t0 = Date.now();
-        const iv = setInterval(async () => {
-          if (Date.now() - t0 > 180000) { clearInterval(iv); return; }
+        _driveOauthIv = setInterval(async () => {
+          if (Date.now() - t0 > 180000) { clearInterval(_driveOauthIv); _driveOauthIv = null; return; }
           try {
             const rr = await fetch("/api/drive/estado");
             const dd = await rr.json();
             if (dd.conectado) {
-              clearInterval(iv);
+              clearInterval(_driveOauthIv);
+              _driveOauthIv = null;
               actualizarEstadoDrive(dd);
               mostrarAvisoCalidad(t("config.drive.estado.conectado", { cuenta: dd.cuenta || "" }), false);
             }
@@ -6320,8 +6365,12 @@
   const btnDriveDesconectar = $("#btn-drive-desconectar");
   if (btnDriveDesconectar) {
     btnDriveDesconectar.onclick = async () => {
-      await fetch("/api/drive/desconectar", { method: "POST" });
-      actualizarEstadoDrive({ conectado: false });
+      try {
+        await fetch("/api/drive/desconectar", { method: "POST" });
+        actualizarEstadoDrive({ conectado: false });
+      } catch (e) {
+        mostrarAvisoCalidad(t("accion.error"), true);
+      }
     };
   }
 
@@ -6642,8 +6691,10 @@
       }
     });
 
-    new MutationObserver(observar).observe(document.body,
-      { attributes: true, attributeFilter: ["style"], subtree: true });
+    const _modalObs = new MutationObserver(observar);
+    document.querySelectorAll(".modal-overlay").forEach(m => {
+      _modalObs.observe(m, { attributes: true, attributeFilter: ["style"] });
+    });
   })();
 
   // ==========================================================================

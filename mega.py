@@ -45,15 +45,29 @@ SOPORTADOS = ("mega.nz", "mega.co.nz", "mega.io")
 
 # ------------------------------------------------------------ utilidades
 
+_RESERVADOS_WIN = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+
+
 def _sanitizar(nombre):
     """Sanea el nombre del archivo (viene del atributo 'at' de Mega, que el
     creador del enlace controla: puede cifrar el JSON que quiera). Sin
     separadores de ruta ni caracteres inválidos de Windows — un nombre con
     '../' escribiría fuera de la carpeta de descargas. Espejo de
     motor._sanitizar."""
-    nombre = re.sub(r'[\\/:*?"<>|\r\n]', "_",
+    nombre = re.sub(r'[\\/:*?"<>|\r\n\x00-\x1f]', "_",
                     str(nombre or "")).strip().strip(".")
-    return nombre or "descarga"
+    if not nombre:
+        return "descarga"
+    base, ext = os.path.splitext(nombre)
+    if base.upper() in _RESERVADOS_WIN:
+        base = "_" + base
+    if len(base) + len(ext) > 200:
+        base = base[: max(1, 200 - len(ext))]
+    return (base + ext) or "descarga"
 
 
 def _b64d(s):
@@ -142,8 +156,8 @@ def _api(payload):
         data=data,
         headers={"Content-Type": "application/json", "User-Agent": UA},
     )
-    r = urllib.request.urlopen(req, timeout=TIMEOUT, context=_CTX)
-    return json.loads(r.read().decode("utf-8", "replace"))
+    with urllib.request.urlopen(req, timeout=TIMEOUT, context=_CTX) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
 
 
 def resolver(url):
@@ -251,18 +265,25 @@ class Descarga:
         with self._lock:
             if self.estado == "pausada":
                 self.estado = "descargando"
-        self._reanudando = True
-        self.iniciar()
+        # solo arrancar hilo nuevo si se restauró pausada desde disco (sin hilo vivo)
+        if self._hilo is None or not self._hilo.is_alive():
+            self._reanudando = True
+            self.iniciar()
 
     def cancelar(self):
         self._cancelar.set()
         self._pausa.clear()
         with self._lock:
             self.estado = "cancelada"
+        self._limpiar_part()
 
     def reintentar(self):
-        self._cancelar.clear()
+        self._cancelar.set()
         self._pausa.clear()
+        hilo = self._hilo
+        if hilo is not None and hilo.is_alive() and hilo is not threading.current_thread():
+            hilo.join(timeout=2.0)
+        self._cancelar.clear()
         with self._lock:
             self.error = None
             self.descargado = 0
@@ -408,7 +429,8 @@ class Descarga:
                 break
             except urllib.error.HTTPError as e:
                 if e.code == 509 and intento < 4:
-                    time.sleep(15 * (intento + 1))
+                    if self._cancelar.wait(15 * (intento + 1)):
+                        return
                     continue
                 raise RuntimeError(
                     f"Mega: el enlace de descarga falló (HTTP {e.code})")
@@ -427,35 +449,35 @@ class Descarga:
         with self._lock:
             self.estado = "descargando"
         self._sumar(0)
-        with open(destino, "wb") as f, open(part, "wb") as pf:
-            while True:
-                if self._cancelar.is_set():
-                    with self._lock:
-                        self.estado = "cancelada"
-                    return
-                if self._pausa.is_set():
-                    self._pausa.wait(0.25)
-                    continue
-                cif = r.read(CHUNK)
-                if not cif:
-                    break
-                plano = enc.update(cif)
-                f.write(plano)
-                pf.write(cif)
-                self._sumar(len(cif))
-                self._limitar(len(cif))
-        if self._cancelar.is_set():
-            with self._lock:
-                self.estado = "cancelada"
-            return
-        # verificación de integridad: el archivo debe tener el tamaño esperado
-        tam_final = os.path.getsize(destino)
-        if self.total and tam_final != self.total:
-            raise RuntimeError(
-                f"Mega: tamaño del archivo descifrado incorrecto "
-                f"({tam_final} != {self.total})")
         try:
-            os.remove(part)
-        except OSError:
-            pass
-        self._marcar_completada()
+            with r, open(part, "wb") as f:
+                while True:
+                    if self._cancelar.is_set():
+                        with self._lock:
+                            self.estado = "cancelada"
+                        return
+                    if self._pausa.is_set():
+                        time.sleep(0.25)
+                        continue
+                    cif = r.read(CHUNK)
+                    if not cif:
+                        break
+                    plano = enc.update(cif)
+                    f.write(plano)
+                    self._sumar(len(cif))
+                    self._limitar(len(cif))
+            if self._cancelar.is_set():
+                with self._lock:
+                    self.estado = "cancelada"
+                return
+            # verificación de integridad: el archivo debe tener el tamaño esperado
+            tam_final = os.path.getsize(part)
+            if self.total and tam_final != self.total:
+                raise RuntimeError(
+                    f"Mega: tamaño del archivo descifrado incorrecto "
+                    f"({tam_final} != {self.total})")
+            os.replace(part, destino)
+            self._marcar_completada()
+        finally:
+            if self._cancelar.is_set():
+                self._limpiar_part()

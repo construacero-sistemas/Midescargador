@@ -284,6 +284,7 @@ def _lanzar(url, tiempo_max=50):
         except Exception:
             pass
         time.sleep(1)
+    _finalizar()
     return None, "Chrome no respondió a tiempo"
 
 
@@ -327,12 +328,14 @@ def _finalizar():
     if perfil:
         try:
             ps = ("Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | "
-                  "Where-Object { $_.CommandLine -like '*%s*' } | "
+                  "Where-Object { $_.CommandLine -like ('*' + $env:MD_PERFIL + '*') } | "
                   "ForEach-Object { Stop-Process -Id $_.ProcessId -Force "
-                  "-ErrorAction SilentlyContinue }" % perfil)
+                  "-ErrorAction SilentlyContinue }")
+            env_ps = dict(os.environ)
+            env_ps["MD_PERFIL"] = perfil
             subprocess.run(
                 ["powershell", "-NoProfile", "-Command", ps],
-                capture_output=True,
+                capture_output=True, timeout=30, env=env_ps,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except Exception:
             pass
@@ -639,7 +642,7 @@ def _leer_enlaces_paste(cdp):
         const vistos = new Map();
         for (const a of document.querySelectorAll('a[href]')) {
             const u = a.href;
-            if (!/^https?:\\/\\//.test(u) || malos.test(u)) continue;
+            if (!/^https?:\/\//.test(u) || malos.test(u)) continue;
             if (vistos.has(u)) continue;
             const t = (a.innerText || a.title || '').trim().replace(/\s+/g, ' ');
             if (t || !vistos.has(u)) vistos.set(u, t);   // prefiere texto no vacío
@@ -860,10 +863,14 @@ def _temporadas(cdp):
     contiene sus episodios. Devuelve la lista de URLs de temporadas."""
     return cdp.eval('''(() => {
         const out = [];
+        const vistos = new Set();
         for (const a of document.querySelectorAll('a[href*="/series/season/"]')) {
             const h = (a.href || '').split('#')[0];
             const t = (a.innerText || a.title || '').trim().replace(/\\s+/g, ' ');
-            if (/^https?:\\/\\//.test(h) && out.indexOf(h) === -1) out.push({h: h, t: t});
+            if (/^https?:\\/\\//.test(h) && !vistos.has(h)) {
+                vistos.add(h);
+                out.push({h: h, t: t});
+            }
         }
         return out;
     })()''') or []
@@ -1438,10 +1445,16 @@ def _anadir_pesos(servidores, tope_seg=20):
         return servidores
     fin = time.time() + tope_seg
 
+    _OMITIR_PESO = ("megaup.", "fuckingfast.", "1fichier.", "rapidshare.")
+
     def _peso(e):
         if time.time() >= fin:
             return e
         url = e.get("url") or ""
+        ul = url.lower()
+        # no disparar Chrome/esperas de 60s/enlaces de un solo uso solo por el peso
+        if any(x in ul for x in _OMITIR_PESO):
+            return e
         # ya se resolvió antes (verificar/descargar/catálogo): reutilizar
         if e.get("tamano"):
             return e
@@ -1453,8 +1466,12 @@ def _anadir_pesos(servidores, tope_seg=20):
             pass
         return e
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
-        list(ex.map(_peso, enlaces))
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=8)
+    try:
+        futs = [ex.submit(_peso, e) for e in enlaces]
+        concurrent.futures.wait(futs, timeout=tope_seg)
+    finally:
+        ex.shutdown(wait=False)
     return servidores
 
 

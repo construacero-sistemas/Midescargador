@@ -22,6 +22,7 @@
  */
 "use strict";
 const { spawnSync } = require("child_process");
+const fs = require("fs");
 const path = require("path");
 
 const RAIZ = path.resolve(__dirname, "..");
@@ -70,12 +71,15 @@ function correr(suite) {
       RAIZ
     );
   }
-  return ejecutar(
-    "frontend (jsdom)",
-    process.execPath,
-    ["seleccion.test.js"],
-    path.join(RAIZ, "test_frontend")
-  );
+  const dirFront = path.join(RAIZ, "test_frontend");
+  const archivos = fs.readdirSync(dirFront).filter((f) => f.endsWith(".test.js")).sort();
+  let ok = true;
+  for (const archivo of archivos) {
+    if (!ejecutar(`frontend (${archivo})`, process.execPath, [archivo], dirFront)) {
+      ok = false;
+    }
+  }
+  return ok;
 }
 
 // ---------------------------------------------------------------------------

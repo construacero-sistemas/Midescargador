@@ -360,6 +360,8 @@ let tokenDescarga = null;          // CancellationToken de la descarga en curso
 let ultimoProgreso = { t: 0, bytes: 0 };
 let watchdog = null;
 let reintentosDescarga = 0;
+let canceladoPorWatchdog = false;
+let reintentosBackend = 0;
 
 // builder-util-runtime suele quedar ANIDADO bajo electron-updater en el asar
 // (dependencia de electron-updater), así que el require directo desde main.js
@@ -400,8 +402,10 @@ function iniciarWatchdog() {
       reintentosDescarga++;
       if (reintentosDescarga > 3) {
         pararWatchdog();
+        actualizando = false;
         const t = tokenDescarga;
         tokenDescarga = null;
+        canceladoPorWatchdog = true;
         try { t.cancel(); } catch (e) {}
         log("descarga cancelada tras 4 intentos");
         enviarEstadoActualizacion({
@@ -412,6 +416,7 @@ function iniciarWatchdog() {
       }
       const t = tokenDescarga;
       tokenDescarga = null;
+      canceladoPorWatchdog = true;
       try { t.cancel(); } catch (e) {}
       setTimeout(() => {
         if (autoUpdater) {
@@ -524,6 +529,8 @@ function configurarAutoUpdate() {
 
   autoUpdater.on("update-downloaded", (info) => {
     pararWatchdog();
+    actualizando = false;
+    canceladoPorWatchdog = false;
     tokenDescarga = null;
     log("actualización descargada: " + info.version);
     enviarEstadoActualizacion({
@@ -533,8 +540,12 @@ function configurarAutoUpdate() {
   });
 
   autoUpdater.on("error", (err) => {
-    // error por cancelación del watchdog: no es un fallo real, se reintenta
+    if (canceladoPorWatchdog) {
+      canceladoPorWatchdog = false;
+      return; // cancelación intencional del watchdog: sigue el reintento
+    }
     pararWatchdog();
+    actualizando = false;
     tokenDescarga = null;
     log("error de actualización: " + (err && err.message ? err.message : err));
     enviarEstadoActualizacion({ estado: "error", error: err && err.message ? err.message : String(err) });
@@ -542,13 +553,14 @@ function configurarAutoUpdate() {
 
   // Controladores IPC para responder a acciones desde la UI web
   ipcMain.on("updater:descargar", async () => {
-    if (!autoUpdater) return;
+    if (!autoUpdater || actualizando) return;
+    actualizando = true;
     // si la versión nueva ya está descargada (Setup completo en cache),
     // sembrar el estado que electron-updater reconoce para que salte la
     // descarga de ~200 MB (y deje listo quitAndInstall)
     const reutilizado = await sembrarInstaladorCacheado();
-    actualizando = true;
     reintentosDescarga = 0;
+    canceladoPorWatchdog = false;
     tokenDescarga = nuevoTokenCancelacion();
     iniciarWatchdog();
     autoUpdater.downloadUpdate(tokenDescarga || undefined).catch(() => {});
@@ -559,6 +571,7 @@ function configurarAutoUpdate() {
 
   ipcMain.on("updater:instalar", () => {
     if (autoUpdater) {
+      saliendo = true;
       autoUpdater.quitAndInstall(false, true);
     }
   });
@@ -640,27 +653,33 @@ async function asegurarServidor() {
   });
   servidorProc.on("exit", (codigo) => {
     log("backend terminó (código " + codigo + ")");
-    if (relanzandoBackend) return;
+    if (saliendo || relanzandoBackend) return;
     if (codigo !== null && codigo !== 0) {
-      // El backend murió con la app abierta: lo relanzamos solo (el panel
-      // muestra "servidor no responde" mientras tanto y se recupera solo).
-      // Antes esto dejaba el panel congelado hasta reiniciar la app.
+      if (reintentosBackend >= 5) {
+        log("backend falló 5 veces consecutivas; se detiene el relanzamiento automático");
+        return;
+      }
+      reintentosBackend++;
       relanzandoBackend = true;
+      const esperaMs = Math.min(1500 * reintentosBackend, 10000);
       const win = BrowserWindow.getAllWindows()[0];
       setTimeout(async () => {
+        if (saliendo) { relanzandoBackend = false; return; }
         const ok = await asegurarServidor();
         relanzandoBackend = false;
+        if (ok) reintentosBackend = 0;
         log("backend relanzado: " + ok);
         if (ok && win && !win.isDestroyed()) {
           try { win.reload(); } catch (e) {}
         }
-      }, 1500);
+      }, esperaMs);
     }
   });
   // espera hasta ~30 s a que responda
   for (let i = 0; i < 60; i++) {
     await new Promise((r) => setTimeout(r, 500));
     if (await puertoAbierto()) {
+      reintentosBackend = 0;
       log("backend respondiendo");
       return true;
     }
@@ -670,6 +689,7 @@ async function asegurarServidor() {
     }
   }
   log("el backend no respondió a tiempo");
+  try { servidorProc.kill(); } catch (e) {}
   return false;
 }
 
@@ -688,7 +708,7 @@ function crearVentana() {
       contextIsolation: true,
       nodeIntegration: false,
       preload: path.join(__dirname, "preload.js"),
-      sandbox: false,
+      sandbox: true,
     },
   });
   win.loadURL(URL_PANEL).catch(() => {});   // did-fail-load reintenta abajo
@@ -720,11 +740,22 @@ function crearVentana() {
   win.maximize();
   if (arranqueOculto) win.hide();   // autostart: arranca sin ventana (tray)
   // que la ventana no navegue fuera del panel local
+  const esOrigenPanel = (url) => {
+    try { return new URL(url).origin === URL_PANEL; } catch (_e) { return false; }
+  };
   win.webContents.on("will-navigate", (e, url) => {
-    if (!url.startsWith("http://127.0.0.1:" + PUERTO)) e.preventDefault();
+    if (!esOrigenPanel(url)) e.preventDefault();
+  });
+  win.webContents.on("will-redirect", (e, url) => {
+    if (!esOrigenPanel(url)) e.preventDefault();
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) shell.openExternal(url);
+    try {
+      const u = new URL(url);
+      if (u.protocol === "http:" || u.protocol === "https:") {
+        shell.openExternal(u.href).catch(() => {});
+      }
+    } catch (_e) {}
     return { action: "deny" };
   });
   // cerrar (X) con el modo bandeja activo: la ventana se oculta y la app

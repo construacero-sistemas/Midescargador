@@ -1,0 +1,139 @@
+# -*- coding: utf-8 -*-
+"""Pruebas de regresión para los fixes de la auditoría E2E."""
+import http.client
+import inspect
+import json
+import os
+import tempfile
+import threading
+import unittest
+import zipfile
+from http.server import ThreadingHTTPServer
+
+import catalogo
+import descomprimir
+import karanpc
+import motor
+import servidor
+import torrents
+import zonaleros_copia
+
+
+class TestMotorFixes(unittest.TestCase):
+    def test_sanitizar_reservados_windows_y_longitud(self):
+        self.assertEqual(motor._sanitizar("CON.txt"), "_CON.txt")
+        self.assertEqual(motor._sanitizar("nul"), "_nul")
+        largo = "a" * 250 + ".mp4"
+        res = motor._sanitizar(largo)
+        self.assertLessEqual(len(res), 200)
+        self.assertTrue(res.endswith(".mp4"))
+
+    def test_clave_parts_incluye_id_para_evitar_colision(self):
+        d1 = motor.Descarga("http://ejemplo/video.mp4", tempfile.gettempdir(), nombre="video.mp4")
+        d2 = motor.Descarga("http://ejemplo/video.mp4", tempfile.gettempdir(), nombre="video.mp4")
+        d1.id = "aaa11111"
+        d2.id = "bbb22222"
+        self.assertNotEqual(d1._ruta_part(0), d2._ruta_part(0))
+
+
+class TestDescomprimirFixes(unittest.TestCase):
+    def test_zip_slip_fail_closed_y_symlink(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            # zip corrupto -> fail-closed (True)
+            corrupto = os.path.join(tmp, "roto.zip")
+            with open(corrupto, "wb") as f:
+                f.write(b"no es un zip")
+            self.assertTrue(descomprimir._zip_tiene_escape(corrupto))
+
+            # zip con traversal ../ -> True
+            malo = os.path.join(tmp, "malo.zip")
+            with zipfile.ZipFile(malo, "w") as z:
+                z.writestr("../escape.txt", "boom")
+            self.assertTrue(descomprimir._zip_tiene_escape(malo))
+
+            # zip con symlink -> True
+            sym = os.path.join(tmp, "sym.zip")
+            with zipfile.ZipFile(sym, "w") as z:
+                zi = zipfile.ZipInfo("enlace")
+                zi.external_attr = (0o120777 << 16)
+                z.writestr(zi, "/etc/passwd")
+            self.assertTrue(descomprimir._zip_tiene_escape(sym))
+
+            # zip limpio -> False
+            bueno = os.path.join(tmp, "ok.zip")
+            with zipfile.ZipFile(bueno, "w") as z:
+                z.writestr("carpeta/hola.txt", "hola")
+            self.assertFalse(descomprimir._zip_tiene_escape(bueno))
+
+    def test_extensiones_multiparte(self):
+        self.assertTrue(descomprimir.es_comprimido("juego.7z.001"))
+        self.assertTrue(descomprimir.es_parte_secundaria("juego.r00"))
+        self.assertFalse(descomprimir.es_parte_secundaria("juego.part1.rar"))
+        self.assertTrue(descomprimir.es_parte_secundaria("juego.part2.rar"))
+
+
+class TestTorrentsFixes(unittest.TestCase):
+    def test_rechaza_inyeccion_de_flags(self):
+        self.assertFalse(torrents.es_torrent("--on-download-complete=calc.exe#.torrent"))
+        self.assertFalse(torrents.es_torrent("-d /tmp/foo.torrent"))
+        self.assertTrue(torrents.es_torrent("magnet:?xt=urn:btih:1234567890"))
+        self.assertTrue(torrents.es_torrent("https://ejemplo.com/archivo.torrent"))
+
+
+class TestExtractoresJsRegex(unittest.TestCase):
+    def test_regex_js_sin_doble_escape_roto(self):
+        src_z = inspect.getsource(zonaleros_copia._leer_enlaces_paste)
+        self.assertNotIn(r"\\/\\/", src_z)
+        src_k = inspect.getsource(karanpc._extraer_urls_dom)
+        self.assertNotIn(r"\\/\\/", src_k)
+
+
+class TestCatalogoEpisodio(unittest.TestCase):
+    def test_series_ep_invoca_extraer_ficha_episodio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cat = catalogo.Catalogo(tmp)
+            url = "https://www.zona-leros.com/series/episode/demo-1-1"
+            cat._progreso["items"][url] = {
+                "cat": "series_ep",
+                "estado": "pendiente",
+                "carpeta": os.path.join(tmp, "series", "demo"),
+            }
+            llamado = []
+            cat._extraer_ficha_episodio = lambda cdp, u, c: (llamado.append(u) or "Ep 1", "")
+            cat._extraer_ficha = lambda *a, **kw: self.fail("no debe llamar _extraer_ficha")
+            import queue
+            cat._procesar_uno(None, url, queue.Queue())
+            self.assertEqual(llamado, [url])
+
+
+class TestServidorFixes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), servidor.Manejador)
+        cls.puerto = cls.srv.server_address[1]
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+
+    def test_drive_oauth_escapa_xss(self):
+        c = http.client.HTTPConnection("127.0.0.1", self.puerto, timeout=5)
+        try:
+            c.request("GET", "/api/drive/oauth?error=%3Cscript%3Ealert(1)%3C/script%3E")
+            r = c.getresponse()
+            body = r.read().decode("utf-8")
+            self.assertEqual(r.status, 200)
+            self.assertNotIn("<script>alert(1)</script>", body)
+            self.assertIn("&lt;script&gt;", body)
+        finally:
+            c.close()
+
+    def test_al_completar_llama_drive_tras_completar(self):
+        src = inspect.getsource(servidor._al_completar)
+        self.assertIn("_drive_tras_completar", src)
+
+
+if __name__ == "__main__":
+    unittest.main()

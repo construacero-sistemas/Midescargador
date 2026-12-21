@@ -173,7 +173,7 @@ def _resolver_paste(cdp, fin_global):
         #    formulario ni reto): devolver lo que haya sin esperar nada
         crudo = _leer_enlaces_paste(cdp)
         enlaces, pastes_hijos = _separar_enlaces(crudo, pastes_hijos)
-        if enlaces:
+        if enlaces or pastes_hijos:
             return enlaces, pastes_hijos
         # 1) espera el token de Turnstile (invisible, a veces tarda 25-60 s).
         #    NUNCA pulsar 'Continuar' antes: el submit con token vacío mata
@@ -200,7 +200,7 @@ def _resolver_paste(cdp, fin_global):
         while time.time() < fin_links:
             crudo = _leer_enlaces_paste(cdp)
             enlaces, pastes_hijos = _separar_enlaces(crudo, pastes_hijos)
-            if enlaces:
+            if enlaces or pastes_hijos:
                 return enlaces, pastes_hijos
             # 'Captcha incorrecto' = el token no era válido: reintenta
             if (cdp.eval("(document.body.innerText || '').indexOf('Captcha incorrecto') !== -1") or False):

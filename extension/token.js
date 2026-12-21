@@ -14,10 +14,10 @@ function _mdmTokenDeStorage() {
   try {
     const p = chrome.storage.local.get(MDM_TOKEN_KEY);
     if (p && p.then) {
-      return p.then((d) => (d && d[MDM_TOKEN_KEY]) || null);
+      return p.then((d) => (d && d[MDM_TOKEN_KEY]) || null).catch(() => null);
     }
   } catch (_e) { /* storage opcional */ }
-  return null;
+  return Promise.resolve(null);
 }
 
 function _mdmPedirToken() {
@@ -41,21 +41,27 @@ function mdmObtenerToken() {
     _tokenPromise = _mdmTokenDeStorage().then((t) => {
       if (t) return t;
       return _mdmPedirToken();
-    }).catch(() => null);
+    }).then((t) => {
+      if (!t) _tokenPromise = null;
+      return t;
+    }).catch(() => {
+      _tokenPromise = null;
+      return null;
+    });
   }
   return _tokenPromise;
 }
 
 // fetch con la cabecera X-MiDescargador-Token puesta. Si el servidor
-// responde 401 (token cambiado/borrado), pide uno fresco y reintenta una
-// sola vez.
+// responde 401 (token cambiado/borrado o servidor recién arrancado), pide uno
+// fresco y reintenta una sola vez.
 async function mdmFetch(url, opts, _reintento) {
   opts = opts || {};
   const token = await mdmObtenerToken();
   const headers = new Headers(opts.headers || {});
   if (token) headers.set("X-MiDescargador-Token", token);
   const r = await fetch(url, Object.assign({}, opts, { headers }));
-  if (r.status === 401 && !_reintento && token) {
+  if (r.status === 401 && !_reintento) {
     _tokenPromise = null;
     try {
       const p = chrome.storage.local.remove(MDM_TOKEN_KEY);

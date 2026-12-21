@@ -16,6 +16,9 @@ Uso (desde servidor.py):
 
 import json
 import os
+import re
+import secrets
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -36,6 +39,16 @@ DIR_DATOS = None
 
 # token de acceso vivo: se pide al subir y se cachea hasta que expire
 _ACCESS = {"token": None, "expira": 0}
+_ACCESS_LOCK = threading.Lock()
+_OAUTH_STATES = set()
+
+
+def _escribir_json_atomico(ruta, datos):
+    os.makedirs(os.path.dirname(ruta) or ".", exist_ok=True)
+    tmp = ruta + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(datos, f)
+    os.replace(tmp, ruta)
 
 
 # ---------------------------------------------------------------- rutas
@@ -60,10 +73,10 @@ def guardar_credenciales(client_id, client_secret):
     """Persiste el Client ID/Secret de Google Cloud (OAuth 'Desktop app')."""
     if not client_id or not client_secret:
         raise ValueError("Faltan el Client ID o el Client Secret de Google")
-    os.makedirs(DIR_DATOS or ".", exist_ok=True)
-    with open(_ruta_creds(), "w", encoding="utf-8") as f:
-        json.dump({"client_id": str(client_id).strip(),
-                   "client_secret": str(client_secret).strip()}, f)
+    _escribir_json_atomico(
+        _ruta_creds(),
+        {"client_id": str(client_id).strip(),
+         "client_secret": str(client_secret).strip()})
 
 
 def credenciales():
@@ -84,6 +97,8 @@ def url_autorizacion():
     if not cid:
         raise RuntimeError("Configurá primero el Client ID de Google en "
                            "Configuración → Google Drive")
+    state = secrets.token_urlsafe(24)
+    _OAUTH_STATES.add(state)
     q = urllib.parse.urlencode({
         "client_id": cid,
         "redirect_uri": "http://127.0.0.1:17890/api/drive/oauth",
@@ -91,6 +106,7 @@ def url_autorizacion():
         "scope": SCOPES,
         "access_type": "offline",
         "prompt": "consent",   # fuerza el refresh_token aunque ya se autorizó
+        "state": state,
     })
     return AUTH_URL + "?" + q
 
@@ -112,9 +128,13 @@ def _pedir_token(params):
         raise RuntimeError("Google rechazó el token: " + str(err)) from e
 
 
-def intercambiar_codigo(code):
+def intercambiar_codigo(code, state=None):
     """Cambia el código de autorización por refresh_token y lo guarda.
     Devuelve la cuenta conectada (email)."""
+    if _OAUTH_STATES and state is not None:
+        if state not in _OAUTH_STATES:
+            raise RuntimeError("Estado OAuth inválido (reintentá conectar Drive)")
+        _OAUTH_STATES.discard(state)
     cid, secret = credenciales()
     if not cid or not secret:
         raise RuntimeError("Configurá primero el Client ID/Secret de Google")
@@ -129,11 +149,12 @@ def intercambiar_codigo(code):
         raise RuntimeError("Google no devolvió refresh_token (revisá que el "
                            "tipo de credencial sea 'Desktop app')")
     cuenta = _quien_soy(r.get("access_token"))
-    os.makedirs(DIR_DATOS or ".", exist_ok=True)
-    with open(_ruta_token(), "w", encoding="utf-8") as f:
-        json.dump({"refresh_token": r["refresh_token"], "cuenta": cuenta}, f)
-    _ACCESS["token"] = r.get("access_token")
-    _ACCESS["expira"] = time.time() + int(r.get("expires_in") or 3600) - 60
+    _escribir_json_atomico(
+        _ruta_token(),
+        {"refresh_token": r["refresh_token"], "cuenta": cuenta})
+    with _ACCESS_LOCK:
+        _ACCESS["token"] = r.get("access_token")
+        _ACCESS["expira"] = time.time() + int(r.get("expires_in") or 3600) - 60
     return cuenta
 
 
@@ -143,15 +164,16 @@ def desconectar():
         os.remove(_ruta_token())
     except OSError:
         pass
-    _ACCESS["token"] = None
-    _ACCESS["expira"] = 0
+    with _ACCESS_LOCK:
+        _ACCESS["token"] = None
+        _ACCESS["expira"] = 0
 
 
 def _quien_soy(access_token):
     """Email de la cuenta conectada (endpoint about)."""
     try:
         req = urllib.request.Request(
-            API_BASE + "/about?fields=user",
+            "https://www.googleapis.com/drive/v3/about?fields=user",
             headers={"Authorization": "Bearer " + (access_token or "")})
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             d = json.loads(r.read().decode("utf-8"))
@@ -164,8 +186,9 @@ def _quien_soy(access_token):
 
 def _access_token():
     """Access token vigente (renueva con el refresh token si expiró)."""
-    if _ACCESS["token"] and _ACCESS["expira"] > time.time():
-        return _ACCESS["token"]
+    with _ACCESS_LOCK:
+        if _ACCESS["token"] and _ACCESS["expira"] > time.time():
+            return _ACCESS["token"]
     try:
         with open(_ruta_token(), encoding="utf-8") as f:
             t = json.load(f)
@@ -185,9 +208,10 @@ def _access_token():
         "client_secret": secret,
         "grant_type": "refresh_token",
     })
-    _ACCESS["token"] = r.get("access_token")
-    _ACCESS["expira"] = time.time() + int(r.get("expires_in") or 3600) - 60
-    return _ACCESS["token"]
+    with _ACCESS_LOCK:
+        _ACCESS["token"] = r.get("access_token")
+        _ACCESS["expira"] = time.time() + int(r.get("expires_in") or 3600) - 60
+        return _ACCESS["token"]
 
 
 def estado():
@@ -209,7 +233,7 @@ def _api(token, nombre_buscar):
     El 404/400 con 'File not found' se traduce para dar pista clara."""
     q = urllib.parse.quote(
         "name='%s' and mimeType='application/vnd.google-apps.folder' and trashed=false"
-        % nombre_buscar.replace("'", "\\'"))
+        % nombre_buscar.replace("\\", "\\\\").replace("'", "\\'"))
     url = API_BASE + "?q=%s&fields=files(id,name,mimeType)" % q
     req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token})
     try:
@@ -289,7 +313,7 @@ def _cuerpo_error(e):
 
 
 def _subir_chunk(uri, token, chunk, inicio, tamano, es_ultimo):
-    """PUT de un chunk con Content-Range. Devuelve (estado_http, body, location)."""
+    """PUT de un chunk con Content-Range. Devuelve (estado_http, body, location, rango_resp)."""
     fin = inicio + len(chunk) - 1
     rango = "bytes %d-%d/%d" % (inicio, fin, tamano)
     req = urllib.request.Request(
@@ -302,11 +326,13 @@ def _subir_chunk(uri, token, chunk, inicio, tamano, es_ultimo):
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             cuerpo = r.read()
-            return r.status, cuerpo, r.headers.get("Location")
+            return r.status, cuerpo, r.headers.get("Location"), r.headers.get("Range")
     except urllib.error.HTTPError as e:
         cuerpo = e.read()
         # 308 = el servidor espera más chunks; puede venir sin Location
-        return e.code, cuerpo, e.headers.get("Location")
+        return e.code, cuerpo, e.headers.get("Location"), e.headers.get("Range")
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return 0, b"", None, None
 
 
 def subir_archivo(ruta, nombre=None, carpeta="MiDescargador",
@@ -325,14 +351,20 @@ def subir_archivo(ruta, nombre=None, carpeta="MiDescargador",
     enviados = 0
     with open(ruta, "rb") as f:
         while enviados < tamano:
+            f.seek(enviados)
             chunk = f.read(CHUNK)
             if not chunk:
                 break
             inicio = enviados
             es_ultimo = (inicio + len(chunk)) >= tamano
             for intento in range(1, REINTENTOS_CHUNK + 1):
-                status, cuerpo, loc = _subir_chunk(
+                res_chunk = _subir_chunk(
                     uri, token, chunk, inicio, tamano, es_ultimo)
+                if len(res_chunk) == 3:
+                    status, cuerpo, loc = res_chunk
+                    rango_resp = None
+                else:
+                    status, cuerpo, loc, rango_resp = res_chunk
                 if status in (200, 201):
                     try:
                         d = json.loads(cuerpo.decode("utf-8"))
@@ -345,10 +377,21 @@ def subir_archivo(ruta, nombre=None, carpeta="MiDescargador",
                         on_progreso(100)
                     return {"id": d.get("id", ""), "url": url}
                 if status == 308:
-                    enviados += len(chunk)
+                    m_rng = re.search(r"bytes=\d+-(\d+)", rango_resp or "")
+                    if m_rng:
+                        enviados = int(m_rng.group(1)) + 1
+                    else:
+                        enviados += len(chunk)
                     if on_progreso:
                         on_progreso(int(enviados * 100.0 / tamano))
                     break  # chunk OK, siguiente
+                if status == 401 and intento < REINTENTOS_CHUNK:
+                    # access token expirado en subidas > 1 hora: renovar
+                    with _ACCESS_LOCK:
+                        _ACCESS["token"] = None
+                        _ACCESS["expira"] = 0
+                    token = _access_token()
+                    continue
                 if intento < REINTENTOS_CHUNK:
                     time.sleep(1.5 * intento)  # backoff
                     uri = loc or uri

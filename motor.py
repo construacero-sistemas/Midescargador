@@ -12,6 +12,7 @@ Uso:
 
 import os
 import re
+import shutil
 import sys
 import ssl
 import time
@@ -37,9 +38,23 @@ on_completada = None  # on_completada(descarga) cuando termina bien
 
 # ---------------------------------------------------------------- utilidades
 
+_RESERVADOS_WIN = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+
+
 def _sanitizar(nombre):
-    nombre = re.sub(r'[\\/:*?"<>|\r\n]', "_", nombre).strip().strip(".")
-    return nombre or "descarga"
+    nombre = re.sub(r'[\\/:*?"<>|\r\n\x00-\x1f]', "_", str(nombre or "")).strip().strip(".")
+    if not nombre:
+        return "descarga"
+    base, ext = os.path.splitext(nombre)
+    if base.upper() in _RESERVADOS_WIN:
+        base = "_" + base
+    if len(base) + len(ext) > 200:
+        base = base[: max(1, 200 - len(ext))]
+    return (base + ext) or "descarga"
 
 
 def _nombre_desde_url(url):
@@ -110,16 +125,18 @@ def _liberar_parts(nombre):
     borrar_parts_de(nombre)
 
 
-def borrar_parts_de(nombre):
+def borrar_parts_de(nombre, tid=None):
     """Borra los fragmentos .partN de una descarga concreta."""
     if not nombre:
         return
     try:
         if not os.path.isdir(_PARTES_DIR):
             return
-        base = nombre
+        bases = [nombre]
+        if tid:
+            bases.append(f"{tid}_{nombre}")
         for f in os.listdir(_PARTES_DIR):
-            if f.startswith(base + ".part") or f.startswith(base + "-"):
+            if any(f.startswith(b + ".part") or f.startswith(b + "-") for b in bases):
                 try:
                     os.remove(os.path.join(_PARTES_DIR, f))
                 except OSError:
@@ -261,12 +278,22 @@ class Descarga:
         if self._hilo is None or not self._hilo.is_alive():
             self.iniciar()
 
+    def _clave_parts(self):
+        if not self.nombre:
+            return None
+        return f"{self.id}_{self.nombre}" if self.id else self.nombre
+
     def cancelar(self):
         self._cancelar.set()
         self._pausa.clear()
         with self._lock:
             self.estado = "cancelada"
-        _liberar_parts(self.nombre)
+        _liberar_parts(self._clave_parts())
+
+    def detener_al_salir(self):
+        """Detiene hilos al apagar el servidor conservando los .part para reanudar."""
+        self._cancelar.set()
+        self._pausa.clear()
 
     def reintentar(self):
         """Vuelve a lanzar la descarga desde cero (tras cancelar/error)."""
@@ -276,7 +303,7 @@ class Descarga:
             self.error = None
             self.descargado = 0
             self.estado = "esperando"
-        _registrar_parts(self.nombre)
+        _registrar_parts(self._clave_parts())
         self.iniciar()
 
     def progreso(self):
@@ -311,7 +338,7 @@ class Descarga:
         with self._lock:
             self.estado = "error"
             self.error = mensaje
-        _liberar_parts(self.nombre)   # sus fragmentos ya no sirven
+        _liberar_parts(self._clave_parts())   # sus fragmentos ya no sirven
         cb = on_error
         if cb:
             try:
@@ -322,7 +349,7 @@ class Descarga:
     def _marcar_completada(self):
         with self._lock:
             self.estado = "completa"
-        _liberar_parts(self.nombre)
+        _liberar_parts(self._clave_parts())
         cb = on_completada
         if cb:
             try:
@@ -345,7 +372,7 @@ class Descarga:
                     self.velocidad = (self.descargado - b0) / dt
 
     def _ruta_part(self, i):
-        return os.path.join(self.parts_dir, f"{self.nombre}.part{i}")
+        return os.path.join(self.parts_dir, f"{self._clave_parts()}.part{i}")
 
     def _probar(self):
         """Descubre tamaño y si el servidor soporta rangos."""
@@ -408,13 +435,13 @@ class Descarga:
 
     def _principal(self):
         try:
-            self._probar()
             self._nombre_desde_query()
+            self._probar()
             if not self.nombre:
                 self.nombre = _nombre_desde_url(self.url)
             if self._cancelar.is_set():
                 return
-            _registrar_parts(self.nombre)
+            _registrar_parts(self._clave_parts())
             if self._unico:
                 self._descarga_unica()
             else:
@@ -429,9 +456,10 @@ class Descarga:
         os.makedirs(self.carpeta, exist_ok=True)
         destino = os.path.join(self.carpeta, self.nombre)
         inicio = os.path.getsize(destino) if os.path.exists(destino) else 0
-        self._sumar(0)
         with self._lock:
+            self.descargado = inicio
             self.estado = "descargando"
+        self._sumar(0)
         intento = 0
         datos = self.post.encode("utf-8") if self.post else None
         while True:
@@ -440,7 +468,7 @@ class Descarga:
                     self.estado = "cancelada"
                 return
             if self._pausa.is_set():
-                self._pausa.wait(0.25)
+                time.sleep(0.25)
                 continue
             try:
                 rango = f"bytes={inicio}-" if inicio else None
@@ -454,7 +482,14 @@ class Descarga:
                         cl = r.headers.get("Content-Length")
                         if cl and cl.isdigit():
                             self.total = int(cl)
-                    modo = "ab" if (inicio and r.status == 206) else "wb"
+                    if inicio and r.status == 206:
+                        modo = "ab"
+                    else:
+                        modo = "wb"
+                        if inicio:
+                            inicio = 0
+                            with self._lock:
+                                self.descargado = 0
                     with open(destino, modo) as f:
                         while True:
                             if self._cancelar.is_set():
@@ -462,7 +497,7 @@ class Descarga:
                                     self.estado = "cancelada"
                                 return
                             if self._pausa.is_set():
-                                self._pausa.wait(0.25)
+                                time.sleep(0.25)
                                 continue
                             bloque = r.read(CHUNK)
                             if not bloque:
@@ -487,18 +522,28 @@ class Descarga:
             n = 1
         tam = (self.total // n) if n else 0
         self.segmentos = []
+        ya_hecho = 0
         for i in range(n):
             ini = i * tam
             fin = self.total - 1 if i == n - 1 else (i + 1) * tam - 1
             if ini > fin:
                 continue
             part = self._ruta_part(i)
+            total_seg = fin - ini + 1
             hecho = os.path.getsize(part) if os.path.exists(part) else 0
+            if hecho > total_seg:
+                try:
+                    os.remove(part)
+                except OSError:
+                    pass
+                hecho = 0
+            ya_hecho += hecho
             self.segmentos.append({"i": i, "inicio": ini, "fin": fin, "hecho": hecho})
         os.makedirs(self.parts_dir, exist_ok=True)
-        self._sumar(0)
         with self._lock:
+            self.descargado = ya_hecho
             self.estado = "descargando"
+        self._sumar(0)
 
         hilos = [threading.Thread(target=self._segmento, args=(s,), daemon=True)
                  for s in self.segmentos]
@@ -557,7 +602,7 @@ class Descarga:
             if self._cancelar.is_set() or self._unico:
                 return
             if self._pausa.is_set():
-                self._pausa.wait(0.25)
+                time.sleep(0.25)
                 continue
             if seg["hecho"] >= total_seg:
                 return
@@ -573,7 +618,7 @@ class Descarga:
                                 if self._cancelar.is_set() or self._unico:
                                     return
                                 if self._pausa.is_set():
-                                    self._pausa.wait(0.25)
+                                    time.sleep(0.25)
                                     continue
                                 bloque = r.read(CHUNK)
                                 if not bloque:
@@ -585,6 +630,8 @@ class Descarga:
                     elif r.status == 200:
                         # el servidor ignoró el Range: toda la descarga en uno
                         with self._lock:
+                            if self._unico:
+                                return
                             self._unico = True
                         self._descarga_entera_desde(r, part, i)
                         return
@@ -627,8 +674,8 @@ class Descarga:
                 self.total = os.path.getsize(part)
                 self.estado = "uniendo"
             self._unir(part_unico=part)
-        except Exception:
-            pass
+        except Exception as e:
+            self._marcar_error(f"descarga entera: {e}")
 
     def _unir(self, part_unico=None):
         with self._lock:
@@ -638,7 +685,7 @@ class Descarga:
         if part_unico:
             if os.path.exists(destino):
                 os.remove(destino)
-            os.replace(part_unico, destino)
+            shutil.move(part_unico, destino)
         else:
             with open(destino, "wb") as f:
                 for seg in sorted(self.segmentos, key=lambda s: s["i"]):

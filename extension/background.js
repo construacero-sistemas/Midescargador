@@ -34,7 +34,10 @@ chrome.contextMenus.onClicked.addListener((info) => {
   let url = info.linkUrl || info.srcUrl || "";
   if (!url && info.selectionText) {
     const t = (info.selectionText || "").trim();
-    if (/^https?:\/\//i.test(t)) url = t;
+    if (/^(https?:\/\/|magnet:\?)/i.test(t)) url = t;
+  }
+  if (!url && info.pageUrl && /^https?:\/\//i.test(info.pageUrl)) {
+    url = info.pageUrl;
   }
   if (!url) return;
   if (info.menuItemId === ID_MENU_NAV) {
@@ -166,8 +169,8 @@ async function fetchFormatos(url) {
       signal: ctrl.signal,
     });
     clearTimeout(timer);
-    const d = await r.json();
-    if (d.error) return { error: d.error };
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.error) return { error: d.error || ("Error del servidor (" + r.status + ")") };
     return { formatos: d.formatos || [] };
   } catch (err) {
     clearTimeout(timer);

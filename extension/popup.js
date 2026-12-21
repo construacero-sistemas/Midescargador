@@ -38,14 +38,16 @@ async function cargarEstado() {
   $("stats").hidden = true;
   $("sesion-box").hidden = true;
   try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
     const [v, lote, sesion] = await Promise.all([
-      mdmFetch(SERVIDOR + "/api/version", { method: "GET" })
+      mdmFetch(SERVIDOR + "/api/version", { method: "GET", signal: ctrl.signal })
         .then(r => r.ok ? r.json() : null).catch(() => null),
-      mdmFetch(SERVIDOR + "/api/lote", { method: "GET" })
+      mdmFetch(SERVIDOR + "/api/lote", { method: "GET", signal: ctrl.signal })
         .then(r => r.ok ? r.json() : null).catch(() => null),
-      mdmFetch(SERVIDOR + "/api/sesion", { method: "GET" })
+      mdmFetch(SERVIDOR + "/api/sesion", { method: "GET", signal: ctrl.signal })
         .then(r => r.ok ? r.json() : null).catch(() => null),
-    ]);
+    ]).finally(() => clearTimeout(timer));
     if (!v) throw new Error("sin servidor");
     setStatus("ok", "Servidor listo · v" + (v.version || "?"));
     if (lote) {
@@ -73,12 +75,13 @@ btnExportar.addEventListener("click", async () => {
   txtExportar.textContent = "Leyendo cookies…";
   try {
     const todas = await chrome.cookies.getAll({});
-    const relevantes = todas.filter(c =>
-      ["google.com", "youtube.com", "googleapis.com"]
-        .some(d => (c.domain || "").indexOf(d) !== -1));
+    const relevantes = todas.filter(c => {
+      const dom = (c.domain || "").toLowerCase().replace(/^\./, "");
+      return ["google.com", "youtube.com", "googleapis.com"]
+        .some(d => dom === d || dom.endsWith("." + d));
+    });
     if (!relevantes.length) {
       txtExportar.textContent = "✗ No hay cookies de YouTube/Google en este perfil";
-      setTimeout(() => { txtExportar.textContent = TEXTO_EXPORTAR; }, 3500);
       return;
     }
     txtExportar.textContent = "Enviando al servidor…";
@@ -108,9 +111,10 @@ btnExportar.addEventListener("click", async () => {
     }
   } catch (e) {
     txtExportar.textContent = "✗ Error: " + (e.message || String(e));
+  } finally {
+    setTimeout(() => { txtExportar.textContent = TEXTO_EXPORTAR; }, 3500);
+    setTimeout(() => { btnExportar.disabled = false; }, 400);
   }
-  setTimeout(() => { txtExportar.textContent = TEXTO_EXPORTAR; }, 3500);
-  setTimeout(() => { btnExportar.disabled = false; }, 400);
 });
 
 // Acceso rápido a la carpeta de descargas: el servidor la abre en el

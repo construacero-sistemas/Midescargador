@@ -116,12 +116,18 @@ def es_torrent(url):
     la URL visible (downloads?d=<id>) es una página HTML que al pulsar su
     botón navega a /Link/downloads/<id>, que sí entrega el .torrent."""
     u = (url or "").strip()
-    if u.lower().startswith("magnet:"):
+    if not u or u.startswith("-"):
+        return False
+    ul = u.lower()
+    if ul.startswith("magnet:"):
         return True
-    if ".torrent" in u.lower():
-        return True
-    host = (urllib.parse.urlparse(u).hostname or "").lower()
-    return host in _ZETRENT or host in _MADIASHARE
+    p = urllib.parse.urlparse(u)
+    if p.scheme in ("http", "https"):
+        if ".torrent" in ul:
+            return True
+        host = (p.hostname or "").lower()
+        return host in _ZETRENT or host in _MADIASHARE
+    return False
 
 
 def _url_torrent_directa(url):
@@ -158,7 +164,8 @@ def _extraer_zetrrent(url):
     op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
     op.addheaders = [("User-Agent", UA), ("Accept", "*/*")]
     try:
-        html = _pedir(op, url).read().decode("utf-8", "replace")
+        with _pedir(op, url) as r:
+            html = r.read(2 * 1024 * 1024).decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"zetrrent rechazó la página (HTTP {e.code})") from e
     except Exception as e:
@@ -174,14 +181,14 @@ def _extraer_zetrrent(url):
     fid = m.group(1)
 
     try:
-        r = _pedir(
+        with _pedir(
             op, "https://www.zetrrent.com/" + fid + "/download/create",
             metodo="POST", datos=b"",
             cabeceras={"X-CSRF-TOKEN": csrf,
                        "X-Requested-With": "XMLHttpRequest",
                        "Referer": url,
-                       "Content-Type": "application/x-www-form-urlencoded"})
-        d = json.loads(r.read().decode("utf-8", "replace"))
+                       "Content-Type": "application/x-www-form-urlencoded"}) as r:
+            d = json.loads(r.read(512 * 1024).decode("utf-8", "replace"))
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"zetrrent rechazó la descarga (HTTP {e.code})") from e
     except Exception as e:
@@ -189,6 +196,8 @@ def _extraer_zetrrent(url):
     link = (d or {}).get("download_link")
     if not link:
         raise RuntimeError("zetrrent: " + str((d or {}).get("error") or "sin enlace"))
+    if not str(link).lower().startswith(("http://", "https://")):
+        raise RuntimeError("zetrrent devolvió un enlace inválido")
 
     # baja el .torrent con la sesión (el enlace firmado depende de la cookie)
     nombre = (os.path.basename(urllib.parse.urlparse(link).path)
@@ -196,12 +205,13 @@ def _extraer_zetrrent(url):
     os.makedirs(_TEMP_TORRENT, exist_ok=True)
     local = os.path.join(_TEMP_TORRENT, uuid.uuid4().hex[:8] + ".torrent")
     try:
-        datos_torrent = _pedir(op, link).read()
+        with _pedir(op, link) as r:
+            datos_torrent = r.read(20 * 1024 * 1024)
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"zetrrent no entregó el .torrent (HTTP {e.code})") from e
     except Exception as e:
         raise RuntimeError(f"zetrrent no entregó el .torrent: {e}") from e
-    if not datos_torrent.startswith(b"d") or b"8:announce" not in datos_torrent[:200]:
+    if not datos_torrent.startswith(b"d") or b"4:info" not in datos_torrent:
         raise RuntimeError("el archivo bajado de zetrrent no parece un .torrent válido")
     with open(local, "wb") as f:
         f.write(datos_torrent)
@@ -244,7 +254,7 @@ def _a_bytes(valor, unidad):
 
 
 _RE_SUMARIO = re.compile(
-    r"\[#\S+\s+([\d.]+)([A-Za-z]+)/([\d.]+)([A-Za-z]+)\((\d+)%\)"
+    r"\[#\S+\s+([\d.]+)([A-Za-z]+)/([\d.]+)([A-Za-z]+)(?:\((\d+)%\))?"
     r"\s+CN:\d+(?:\s+SD:\d+)?\s+DL:([\d.]+)([A-Za-z]+)")
 
 _RE_COMPLETA = re.compile(r"Download complete:")
@@ -291,10 +301,20 @@ class TrabajoTorrent:
             self._notificar_error()
             return
         self.nombre = res.get("nombre") or self.nombre
-        objetivo = res.get("local") or res.get("torrent_url")
-        if not objetivo:
+        local_tmp = res.get("local")
+        objetivo = local_tmp or res.get("torrent_url")
+        if self._cancelar.is_set():
+            self.estado = "cancelada"
+            self._borrar_tmp(local_tmp)
+            return
+        if self._pausado:
+            self.estado = "pausada"
+            self._borrar_tmp(local_tmp)
+            return
+        if not objetivo or str(objetivo).startswith("-"):
             self.estado = "error"
             self.error = "no se pudo resolver el torrent"
+            self._borrar_tmp(local_tmp)
             self._notificar_error()
             return
 
@@ -303,8 +323,14 @@ class TrabajoTorrent:
             self.estado = "error"
             self.error = ("falta aria2c en bin/ (descárgalo o reinstala) "
                           "para bajar torrents")
+            self._borrar_tmp(local_tmp)
             self._notificar_error()
             return
+        # snapshot de archivos previos para no confundir descargas anteriores
+        previos = set()
+        for raiz, _dirs, archs in os.walk(self.carpeta):
+            for a in archs:
+                previos.add(os.path.join(raiz, a))
         cmd = [
             _ruta_aria2(),
             "--dir=" + self.carpeta,
@@ -335,26 +361,36 @@ class TrabajoTorrent:
         except Exception as e:
             self.estado = "error"
             self.error = "no se pudo lanzar aria2c: %s" % e
+            self._borrar_tmp(local_tmp)
             self._notificar_error()
             return
 
         self.estado = "descargando"
-        while True:
-            linea = self._proc.stdout.readline()
-            if not linea:
-                break
-            linea = linea.strip()
-            if self._cancelar.is_set():
-                break
-            m = _RE_SUMARIO.search(linea)
-            if m:
-                self.descargado = _a_bytes(m.group(1), m.group(2))
-                self.total = _a_bytes(m.group(3), m.group(4))
-                self.velocidad = _a_bytes(m.group(6), m.group(7))
-            elif _RE_COMPLETA.search(linea):
-                pass  # el resumen ya dejó total = descargado
-        codigo = self._proc.wait()
-        _olvidar_proc(self._proc)
+        codigo = -1
+        try:
+            while True:
+                linea = self._proc.stdout.readline()
+                if not linea:
+                    break
+                linea = linea.strip()
+                if self._cancelar.is_set():
+                    break
+                m = _RE_SUMARIO.search(linea)
+                if m:
+                    self.descargado = _a_bytes(m.group(1), m.group(2))
+                    self.total = _a_bytes(m.group(3), m.group(4))
+                    self.velocidad = _a_bytes(m.group(6), m.group(7))
+                elif _RE_COMPLETA.search(linea):
+                    pass  # el resumen ya dejó total = descargado
+            codigo = self._proc.wait()
+        finally:
+            try:
+                if self._proc and self._proc.stdout:
+                    self._proc.stdout.close()
+            except Exception:
+                pass
+            _olvidar_proc(self._proc)
+            self._borrar_tmp(local_tmp)
         if self._cancelar.is_set():
             self.estado = "cancelada"
             return
@@ -366,12 +402,12 @@ class TrabajoTorrent:
             if self.total is None or self.descargado == 0:
                 # sin resumen: intenta el tamaño real del archivo
                 try:
-                    self._fijar_tamano_final()
+                    self._fijar_tamano_final(previos)
                 except Exception:
                     pass
             self.descargado = self.total or self.descargado
             try:
-                self._detectar_archivo_final()
+                self._detectar_archivo_final(previos)
             except Exception:
                 pass
             cb = on_completada
@@ -385,40 +421,60 @@ class TrabajoTorrent:
             self.error = "aria2c falló (código %s)" % codigo
             self._notificar_error()
 
-    def _detectar_archivo_final(self):
+    @staticmethod
+    def _borrar_tmp(ruta):
+        if ruta and os.path.isfile(ruta):
+            try:
+                os.remove(ruta)
+            except OSError:
+                pass
+
+    def _detectar_archivo_final(self, previos=None):
         """Los torrents de juegos suelen traer .rar/.zip multiparte. Deja en
         _archivo_final el comprimido PRINCIPAL del conjunto (part1, el .rar,
         etc.) para que la descompresión automática del servidor lo recoja."""
         import descomprimir
-        primarios = []
+        previos = previos or set()
+        nuevos = []
+        todos = []
         for raiz, _dirs, archs in os.walk(self.carpeta):
             for a in archs:
                 if a.endswith((".aria2", ".torrent")):
                     continue
                 if (descomprimir.es_comprimido(a)
                         and not descomprimir.es_parte_secundaria(a)):
+                    ruta = os.path.join(raiz, a)
                     try:
-                        primarios.append((os.path.getsize(os.path.join(raiz, a)),
-                                          os.path.join(raiz, a)))
+                        par = (os.path.getsize(ruta), ruta)
+                        todos.append(par)
+                        if ruta not in previos:
+                            nuevos.append(par)
                     except OSError:
                         pass
+        primarios = nuevos or todos
         if primarios:
             primarios.sort(key=lambda x: -x[0])
             self._archivo_final = primarios[0][1]
 
-    def _fijar_tamano_final(self):
-        """Tras completar, si el progreso no llegó, usa el tamaño real de la
-        carpeta para que la barra cierre en 100%."""
-        total = 0
+    def _fijar_tamano_final(self, previos=None):
+        """Tras completar, si el progreso no llegó, usa el tamaño real de los
+        archivos descargados para que la barra cierre en 100%."""
+        previos = previos or set()
+        total_nuevos = 0
+        total_todos = 0
         for raiz, _dirs, archs in os.walk(self.carpeta):
             for a in archs:
                 if a.endswith((".aria2", ".torrent")):
                     continue
+                ruta = os.path.join(raiz, a)
                 try:
-                    total += os.path.getsize(os.path.join(raiz, a))
+                    tam = os.path.getsize(ruta)
+                    total_todos += tam
+                    if ruta not in previos:
+                        total_nuevos += tam
                 except OSError:
                     pass
-        self.total = total or None
+        self.total = (total_nuevos or total_todos) or None
         if self.total:
             self.descargado = self.total
 
@@ -437,6 +493,9 @@ class TrabajoTorrent:
 
     def reanudar(self):
         if self.estado == "pausada":
+            hilo = self._hilo
+            if hilo is not None and hilo.is_alive() and hilo is not threading.current_thread():
+                hilo.join(timeout=2.0)
             self._pausado = False
             self._reanudando = True
             self.iniciar()
@@ -447,6 +506,11 @@ class TrabajoTorrent:
         self._terminar()
 
     def reintentar(self):
+        self._cancelar.set()
+        self._terminar()
+        hilo = self._hilo
+        if hilo is not None and hilo.is_alive() and hilo is not threading.current_thread():
+            hilo.join(timeout=2.0)
         self._cancelar.clear()
         self._pausado = False
         self._reanudando = False

@@ -89,12 +89,12 @@ def _extraer_urls_dom(cdp, origen):
         for (const a of attrs) {
           const v = el.getAttribute(a) || '';
           if (!v) continue;
-          const found = v.match(/https?:\\/\\/[^\s"'<>\\)]+/ig) || [];
+          const found = v.match(/https?:\/\/[^\s"'<>\\)]+/ig) || [];
           for (const u of found) out.push({url:u, texto:texto});
         }
       }
       const body = document.body && document.body.innerText || '';
-      for (const u of body.match(/https?:\\/\\/[^\s"'<>\\)]+/ig) || []) {
+      for (const u of body.match(/https?:\/\/[^\s"'<>\\)]+/ig) || []) {
         out.push({url:u, texto:''});
       }
       return out;
@@ -111,9 +111,11 @@ def _extraer_urls_dom(cdp, origen):
             continue
         # ignorar recursos del propio post, redes y enlaces editoriales; sí
         # conservar GloTorrents y hosters conocidos.
-        hoster = _nombre_hoster(url)
+        host_url = (urllib.parse.urlparse(url).hostname or "").lower()
+        es_hoster_conocido = any(
+            host_url == d or host_url.endswith("." + d) for d, _ in _HOSTERS)
         texto = e.get("texto") or ""
-        es_descarga = (hoster != "Servidor por confirmar" or
+        es_descarga = (es_hoster_conocido or
                        _es_intermedio(url) or
                        re.search(r"download|descarg|mirror|portable|setup|torrent|direct", texto, re.I))
         if not es_descarga or url in vistos:
@@ -229,8 +231,8 @@ def extraer(url, on_progreso=None, hosters_permitidos=None, episodios_permitidos
         if on_progreso:
             try:
                 on_progreso(servidores, 1, 1, titulo)
-            except TypeError:
-                on_progreso(servidores, 1, 1, titulo)
+            except Exception:
+                pass
         return resultado
     except Exception as e:
         if not zonaleros._nuestro_chrome_vivo():
