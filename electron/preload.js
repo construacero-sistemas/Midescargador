@@ -18,5 +18,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
   },
   comprobarActualizaciones: () => {
     ipcRenderer.send("updater:comprobar");
+  },
+  reintentarBackend: () => {
+    ipcRenderer.send("backend:reintentar");
+  },
+  abrirLogs: () => {
+    ipcRenderer.send("backend:abrir-logs");
   }
 });

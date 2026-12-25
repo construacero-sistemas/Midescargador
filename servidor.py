@@ -330,6 +330,7 @@ def _candidatos_ytdlp():
     rompiendo todas las consultas de calidades en silencio."""
     base = _base_dir()
     candidatos = [
+        os.path.join(base, "bin", "yt-dlp.exe"),
         os.path.join(base, "venv", "Scripts", "yt-dlp.exe"),
         os.path.join(base, "venv", "bin", "yt-dlp"),
     ]
@@ -4288,12 +4289,6 @@ def main():
     _cargar_config()   # restaura toggle/contraseña guardados en config.json
     _restaurar_cola()  # recarga la cola persistida (reanuda lo vivo)
     threading.Thread(target=_hilo_reintentos, daemon=True).start()
-    # Chrome huérfanos de una corrida anterior (app cerrada/caída a mitad de
-    # una extracción): quedaban vivos con icono en la barra de tareas
-    try:
-        zonaleros.limpiar_chrome_huerfanos()
-    except Exception:
-        pass
 
     try:
         srv = ThreadingHTTPServer(("127.0.0.1", PUERTO), Manejador)
@@ -4301,6 +4296,17 @@ def main():
         _log_servidor("FALLO al arrancar (¿puerto %d ocupado?): %s"
                       % (PUERTO, e))
         raise
+
+    # Chrome huérfanos de una corrida anterior (app cerrada/caída a mitad de
+    # una extracción): se limpia en segundo plano DESPUÉS de abrir el puerto
+    # para que PowerShell/WMI nunca bloquee el arranque del panel.
+    def _limpiar_chrome_bg():
+        try:
+            zonaleros.limpiar_chrome_huerfanos()
+        except Exception:
+            pass
+
+    threading.Thread(target=_limpiar_chrome_bg, daemon=True).start()
     _log_servidor("Servidor en http://127.0.0.1:%d (carpeta: %s)"
                   % (PUERTO, CARPETA_DEFECTO))
     print(f"MiDescargador en http://127.0.0.1:{PUERTO}")

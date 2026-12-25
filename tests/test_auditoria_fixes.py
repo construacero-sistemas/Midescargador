@@ -158,6 +158,23 @@ class TestServidorFixes(unittest.TestCase):
         finally:
             c.close()
 
+    def test_candidatos_ytdlp_prioriza_bin(self):
+        cands = servidor._candidatos_ytdlp()
+        idx_bin = next(i for i, p in enumerate(cands) if p.endswith(os.path.join("bin", "yt-dlp.exe")))
+        idx_venv = next(i for i, p in enumerate(cands) if p.endswith(os.path.join("venv", "Scripts", "yt-dlp.exe")))
+        self.assertLess(idx_bin, idx_venv)
+
+    def test_limpiar_chrome_no_bloquea_bind(self):
+        src = inspect.getsource(servidor.main)
+        idx_srv = src.index("ThreadingHTTPServer(")
+        idx_limp = src.index("limpiar_chrome_huerfanos")
+        self.assertLess(idx_srv, idx_limp)
+        self.assertIn("_limpiar_chrome_bg", src)
+
+        import zonaleros_copia
+        src_z = inspect.getsource(zonaleros_copia.limpiar_chrome_huerfanos)
+        self.assertIn("CreationDate", src_z)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -53,14 +53,16 @@ def limpiar_chrome_huerfanos():
     MiDescargador ("midesc-chrome-..."); el Chrome normal del usuario nunca
     coincide. Además borra carpetas de copias viejas de %TEMP% (> 1 día)."""
     guion = (
-        "Get-CimInstance -Query \"SELECT ProcessId FROM Win32_Process "
+        "$corte = (Get-Date).AddSeconds(-15); "
+        "Get-CimInstance -Query \"SELECT ProcessId, CreationDate FROM Win32_Process "
         "WHERE Name='chrome.exe' AND CommandLine LIKE '%midesc-chrome-%'\" | "
+        "Where-Object { $_.CreationDate -lt $corte } | "
         "ForEach-Object { Stop-Process -Id $_.ProcessId -Force "
         "-ErrorAction SilentlyContinue }")
     try:
         subprocess.run(
             ["powershell", "-NoProfile", "-Command", guion],
-            capture_output=True, timeout=30,
+            capture_output=True, timeout=15,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except Exception:
         pass  # best effort: si no pudo, no bloquea el arranque

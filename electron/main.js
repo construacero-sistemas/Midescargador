@@ -634,6 +634,68 @@ function rutaBackend() {
 
 let servidorProc = null;
 let relanzandoBackend = false;
+let reintentandoManual = false;
+let ultimoErrorBackend = "";
+
+function dirDatosApp() {
+  return path.join(process.env.LOCALAPPDATA || app.getPath("appData"), "MiDescargador");
+}
+
+function escaparHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+function urlPaginaEstado({ titulo, detalle, cargando = false, mostrarBotones = true }) {
+  const rutaLog = path.join(dirDatosApp(), "electron.log");
+  const spinner = cargando
+    ? "<div style='width:28px;height:28px;border:3px solid rgba(148,163,184,.25);border-top-color:#60a5fa;border-radius:50%;animation:g .9s linear infinite;margin:0 auto 16px'></div>"
+    : "<div style='width:44px;height:44px;border-radius:12px;background:rgba(239,68,68,.15);color:#f87171;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;margin:0 auto 16px'>!</div>";
+  const botones = mostrarBotones
+    ? "<div style='display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px'>"
+      + "<button id='btn-retry' style='background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer'>Reintentar</button>"
+      + "<button id='btn-logs' style='background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer'>Abrir carpeta de logs</button>"
+      + "</div>"
+    : "";
+  const script = mostrarBotones
+    ? "<script>"
+      + "document.getElementById('btn-retry').onclick=function(){if(window.electronAPI&&window.electronAPI.reintentarBackend){window.electronAPI.reintentarBackend();}};"
+      + "document.getElementById('btn-logs').onclick=function(){if(window.electronAPI&&window.electronAPI.abrirLogs){window.electronAPI.abrirLogs();}};"
+      + "</script>"
+    : "";
+  const html = "<!doctype html><html lang='es'><head><meta charset='utf-8'><title>MiDescargador</title>"
+    + "<style>body{margin:0;background:#0b0f19;color:#e2e8f0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;box-sizing:border-box}"
+    + ".card{max-width:520px;width:100%;background:#111827;border:1px solid #1f2937;border-radius:16px;padding:28px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.45)}"
+    + "h1{margin:0 0 10px;font-size:20px;color:#f8fafc}p{margin:0;font-size:14px;line-height:1.55;color:#94a3b8;white-space:pre-line}"
+    + ".log{margin-top:16px;font-size:12px;color:#64748b;word-break:break-all}"
+    + "@keyframes g{to{transform:rotate(360deg)}}button:hover{filter:brightness(1.1)}</style></head>"
+    + "<body><div class='card'>" + spinner
+    + "<h1>" + escaparHtml(titulo) + "</h1>"
+    + "<p>" + escaparHtml(detalle) + "</p>"
+    + botones
+    + "<div class='log'>Registro: " + escaparHtml(rutaLog) + "</div>"
+    + "</div>" + script + "</body></html>";
+  return "data:text/html;charset=utf-8," + encodeURIComponent(html);
+}
+
+function mostrarEstadoBackend(win, opts) {
+  if (!win || win.isDestroyed()) return;
+  win.loadURL(urlPaginaEstado(opts)).catch(() => {});
+}
+
+function matarServidorSync() {
+  const proc = servidorProc;
+  servidorProc = null;
+  if (proc && proc.exitCode === null) {
+    try { proc.kill(); } catch (e) {}
+    try {
+      require("child_process").execFileSync(
+        "taskkill", ["/PID", String(proc.pid), "/T", "/F"],
+        { stdio: "ignore", timeout: 5000 });
+    } catch (e) {}
+  }
+}
 
 function puertoAbierto() {
   return new Promise((resolve) => {
@@ -650,35 +712,39 @@ function puertoAbierto() {
 // si no, lo lanzamos.
 async function asegurarServidor() {
   if (await puertoAbierto()) {
+    ultimoErrorBackend = "";
     log("backend ya estaba corriendo en :" + PUERTO);
     return true;
   }
   const exe = rutaBackend();
   if (!fs.existsSync(exe)) {
-    dialog.showErrorBox("MiDescargador",
-      "No se encontró el backend:\n" + exe + "\n\nReinstala la aplicación.");
+    ultimoErrorBackend = "No se encontró el backend:\n" + exe + "\n\nReinstalá la aplicación con el instalador de MiDescargador.";
+    log("backend no encontrado: " + exe);
     return false;
   }
+  if (servidorProc && servidorProc.exitCode === null) {
+    matarServidorSync();
+  }
+  ultimoErrorBackend = "";
   log("lanzando backend: " + exe);
   // El stderr del backend (tracebacks de Python) se guarda en un log para
   // diagnosticar crashes: con stdio:"ignore" un fallo del servidor quedaba
   // sin rastro y el panel simplemente dejaba de responder.
-  const stderrLog = path.join(
-    process.env.LOCALAPPDATA || app.getPath("appData"),
-    "MiDescargador", "backend-stderr.log");
-  servidorProc = spawn(exe, [], {
+  const stderrLog = path.join(dirDatosApp(), "backend-stderr.log");
+  const proc = spawn(exe, [], {
     cwd: path.dirname(exe),
     windowsHide: true,
     stdio: ["ignore", "ignore", "pipe"],
   });
-  servidorProc.stderr.on("data", (d) => {
+  servidorProc = proc;
+  proc.stderr.on("data", (d) => {
     try {
       fs.appendFileSync(stderrLog, "[" + new Date().toLocaleString() + "] " + d);
     } catch (e) {}
   });
-  servidorProc.on("exit", (codigo) => {
+  proc.on("exit", (codigo) => {
     log("backend terminó (código " + codigo + ")");
-    if (saliendo || relanzandoBackend) return;
+    if (proc !== servidorProc || saliendo || relanzandoBackend) return;
     if (codigo !== null && codigo !== 0) {
       if (reintentosBackend >= 5) {
         log("backend falló 5 veces consecutivas; se detiene el relanzamiento automático");
@@ -695,30 +761,33 @@ async function asegurarServidor() {
         if (ok) reintentosBackend = 0;
         log("backend relanzado: " + ok);
         if (ok && win && !win.isDestroyed()) {
-          try { win.reload(); } catch (e) {}
+          try { win.loadURL(URL_PANEL).catch(() => {}); } catch (e) {}
         }
       }, esperaMs);
     }
   });
-  // espera hasta ~30 s a que responda
-  for (let i = 0; i < 60; i++) {
+  // espera hasta ~45 s a que responda
+  for (let i = 0; i < 90; i++) {
     await new Promise((r) => setTimeout(r, 500));
     if (await puertoAbierto()) {
       reintentosBackend = 0;
+      ultimoErrorBackend = "";
       log("backend respondiendo");
       return true;
     }
-    if (servidorProc.exitCode !== null) {
-      log("backend murió al arrancar");
+    if (proc.exitCode !== null) {
+      ultimoErrorBackend = "El servidor se cerró al iniciar (código " + proc.exitCode + ").\nRevisá backend-stderr.log para ver el detalle.";
+      log("backend murió al arrancar (código " + proc.exitCode + ")");
       return false;
     }
   }
-  log("el backend no respondió a tiempo");
-  try { servidorProc.kill(); } catch (e) {}
+  ultimoErrorBackend = "El servidor tardó más de 45 segundos en responder al iniciar.\nPuede ser un bloqueo temporal del antivirus o carga alta del equipo.";
+  log("el backend no respondió a tiempo (45 s)");
+  matarServidorSync();
   return false;
 }
 
-function crearVentana() {
+function crearVentana(backendOk = true) {
   const win = new BrowserWindow({
     width: 1280,
     height: 840,
@@ -736,28 +805,61 @@ function crearVentana() {
       sandbox: true,
     },
   });
-  win.loadURL(URL_PANEL).catch(() => {});   // did-fail-load reintenta abajo
+  if (backendOk !== false) {
+    win.loadURL(URL_PANEL).catch(() => {});   // did-fail-load reintenta abajo
+  } else {
+    mostrarEstadoBackend(win, {
+      titulo: "No se pudo iniciar el servidor local",
+      detalle: ultimoErrorBackend || ("El backend no respondió en " + URL_PANEL + "."),
+      mostrarBotones: true,
+    });
+  }
   // Autocuración: si el panel no carga (backend aún arrancando, carrera de
-  // puerto, etc.) la ventana quedaba azul vacío para siempre. Reintenta
-  // cada 5 s (tope 30 intentos por ronda) hasta que el backend responda.
+  // puerto o muerte del proceso) no dejamos la ventana oscura muda: mostramos
+  // estado, intentamos levantar el backend si cayó y si falla ofrecemos botón
+  // de reintento y acceso directo a los logs.
   let reintentandoCarga = false;
   const reintentarCargaPanel = async () => {
     reintentandoCarga = true;
-    for (let i = 1; i <= 30; i++) {
-      await new Promise((r) => setTimeout(r, 5000));
-      if (win.isDestroyed()) return;
-      if (await puertoAbierto()) {
-        log("panel recargado tras " + i + " reintento(s)");
-        reintentandoCarga = false;
-        return void win.loadURL(URL_PANEL).catch(() => {});
+    mostrarEstadoBackend(win, {
+      titulo: "Iniciando el servidor local…",
+      detalle: "Esperando respuesta en " + URL_PANEL + ".",
+      cargando: true,
+      mostrarBotones: false,
+    });
+    try {
+      if (!servidorProc || servidorProc.exitCode !== null) {
+        const ok = await asegurarServidor();
+        if (ok && !win.isDestroyed()) {
+          log("panel recuperado tras relanzar el backend");
+          return void win.loadURL(URL_PANEL).catch(() => {});
+        }
+      } else {
+        for (let i = 1; i <= 10; i++) {
+          await new Promise((r) => setTimeout(r, 3000));
+          if (win.isDestroyed()) return;
+          if (await puertoAbierto()) {
+            log("panel recargado tras " + i + " reintento(s)");
+            return void win.loadURL(URL_PANEL).catch(() => {});
+          }
+        }
       }
+      if (!win.isDestroyed()) {
+        mostrarEstadoBackend(win, {
+          titulo: "No se pudo conectar con el servidor",
+          detalle: ultimoErrorBackend || ("El servidor local no respondió en " + URL_PANEL + "."),
+          mostrarBotones: true,
+        });
+      }
+    } finally {
+      reintentandoCarga = false;
     }
-    reintentandoCarga = false;
   };
   win.webContents.on("did-fail-load", (e, codigo, desc, url, esPrincipal) => {
     // -3 = aborto intencional (p. ej. stop/redirect); no es un fallo real
     if (!esPrincipal || codigo === -3 || reintentandoCarga) return;
-    log("panel no cargó (" + codigo + " " + desc + "); reintentando cada 5 s");
+    if (!String(url || "").startsWith(URL_PANEL)) return;
+    log("panel no cargó (" + codigo + " " + desc + "); intentando recuperar backend");
     reintentarCargaPanel();
   });
   // usar toda la pantalla disponible: arranca maximizada (1280x840 queda
@@ -808,8 +910,36 @@ app.whenReady().then(async () => {
   cargarPreferencias();   // antes de crearVentana: el close handler la lee
   leerAutostart();        // estado del registro de Windows para el menú del tray
   escribirVersionBackend();
-  await asegurarServidor();
-  crearVentana();
+  ipcMain.on("backend:reintentar", async () => {
+    if (reintentandoManual || saliendo) return;
+    reintentandoManual = true;
+    const win = BrowserWindow.getAllWindows()[0];
+    mostrarEstadoBackend(win, {
+      titulo: "Iniciando el servidor local…",
+      detalle: "Esperando respuesta en " + URL_PANEL + ".",
+      cargando: true,
+      mostrarBotones: false,
+    });
+    try {
+      const ok = await asegurarServidor();
+      if (ok && win && !win.isDestroyed()) {
+        win.loadURL(URL_PANEL).catch(() => {});
+      } else if (win && !win.isDestroyed()) {
+        mostrarEstadoBackend(win, {
+          titulo: "No se pudo iniciar el servidor local",
+          detalle: ultimoErrorBackend || ("El backend no respondió en " + URL_PANEL + "."),
+          mostrarBotones: true,
+        });
+      }
+    } finally {
+      reintentandoManual = false;
+    }
+  });
+  ipcMain.on("backend:abrir-logs", () => {
+    shell.openPath(dirDatosApp()).catch(() => {});
+  });
+  const backendOk = await asegurarServidor();
+  crearVentana(backendOk);
   crearTray();
   configurarAutoUpdate();
   app.on("activate", () => {
@@ -834,12 +964,7 @@ app.on("before-quit", () => {
   if (servidorProc && servidorProc.exitCode === null) {
     // Mata el backend y su árbol de hijos (aria2c, yt-dlp): si solo se
     // mataba el backend, sus descargas seguían corriendo huérfanas.
-    try { servidorProc.kill(); } catch (e) {}
-    try {
-      require("child_process").execFileSync(
-        "taskkill", ["/PID", String(servidorProc.pid), "/T", "/F"],
-        { stdio: "ignore" });
-    } catch (e) {}
+    matarServidorSync();
     log("backend detenido (árbol completo)");
   }
   // Chrome de extracciones que quedó huérfano (a veces escapa al /T si
@@ -850,7 +975,7 @@ app.on("before-quit", () => {
     require("child_process").execFileSync("powershell", [
       "-NoProfile", "-Command",
       "Get-CimInstance -Query \"SELECT ProcessId FROM Win32_Process WHERE Name='chrome.exe' AND CommandLine LIKE '%midesc-chrome-%'\" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
-    ], { stdio: "ignore", timeout: 20000 });
+    ], { stdio: "ignore", timeout: 5000 });
     log("chrome temporal de extracciones cerrado");
   } catch (e) {}
 });
