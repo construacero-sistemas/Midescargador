@@ -175,6 +175,18 @@ class TestServidorFixes(unittest.TestCase):
         src_z = inspect.getsource(zonaleros_copia.limpiar_chrome_huerfanos)
         self.assertIn("CreationDate", src_z)
 
+    def test_single_instance_guard_en_electron_main(self):
+        ruta = os.path.join(os.path.dirname(os.path.dirname(__file__)), "electron", "main.js")
+        with open(ruta, "r", encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("const tieneInstanciaUnica = app.requestSingleInstanceLock();", src)
+        self.assertIn("if (!tieneInstanciaUnica) return;", src)
+        idx_wr = src.index("app.whenReady().then(")
+        self.assertIn("if (!tieneInstanciaUnica) return;", src[idx_wr:idx_wr + 260])
+        idx_bq = src.index('app.on("before-quit"')
+        self.assertIn("if (!tieneInstanciaUnica) return;", src[idx_bq:idx_bq + 100])
+        self.assertIn("if (tieneInstanciaUnica && app.isPackaged && !esPortable)", src)
+
 
 if __name__ == "__main__":
     unittest.main()

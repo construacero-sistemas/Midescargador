@@ -341,7 +341,8 @@ process.on("uncaughtException", (err) => {
 });
 
 // ---- single instance: dos ventanas de la app usarían dos backends ----
-if (!app.requestSingleInstanceLock()) {
+const tieneInstanciaUnica = app.requestSingleInstanceLock();
+if (!tieneInstanciaUnica) {
   app.quit();
 } else {
   app.on("second-instance", () => {
@@ -359,7 +360,7 @@ const esPortable = !!process.env.PORTABLE_EXECUTABLE_DIR;
 
 // ---- auto-actualización (solo versión instalada) ----
 let autoUpdater = null;
-if (app.isPackaged && !esPortable) {
+if (tieneInstanciaUnica && app.isPackaged && !esPortable) {
   const { autoUpdater: au } = require("electron-updater");
   autoUpdater = au;
   autoUpdater.autoDownload = false; // preguntamos antes de descargar
@@ -903,6 +904,9 @@ function crearVentana(backendOk = true) {
 }
 
 app.whenReady().then(async () => {
+  // Una segunda instancia que perdió el lock llama a app.quit(), pero
+  // Chromium igual dispara whenReady en el siguiente tick si no cortamos aquí.
+  if (!tieneInstanciaUnica) return;
   // AppUserModelID para que las notificaciones de Windows salgan con el
   // nombre/icono de MiDescargador (no el de Electron).
   try { app.setAppUserModelId("com.midescargador.desktop"); } catch (e) {}
@@ -960,6 +964,7 @@ app.on("session-end", () => {
 });
 
 app.on("before-quit", () => {
+  if (!tieneInstanciaUnica) return;
   saliendo = true;   // cierre real: dejar pasar el close de la ventana
   if (servidorProc && servidorProc.exitCode === null) {
     // Mata el backend y su árbol de hijos (aria2c, yt-dlp): si solo se
