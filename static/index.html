@@ -5229,9 +5229,12 @@
   // vive en static/seleccion.js (se instancia más abajo, tras mostrarEnlaces).
 
   // ZonaLeros Link Extractor
-  async function verEnlaces() {
+  async function verEnlaces(opciones) {
     const url = $("#url").value.trim();
     if (!url) return;
+    const sinFiltro = !!(opciones && opciones.sinFiltro);
+    const panelAnalisis = $("#panel-analisis-enlaces");
+    if (panelAnalisis) { panelAnalisis.style.display = "none"; panelAnalisis.innerHTML = ""; }
     const btn = $("#btn-enlaces");
     const panel = $("#panel-enlaces");
     btn.disabled = true;
@@ -5246,10 +5249,11 @@
 
     let r;
     try {
+      const payload = sinFiltro ? { url, sin_filtro: true } : { url };
       r = await fetch("/api/enlaces", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url })
+        body: JSON.stringify(payload)
       });
     } catch (e) {
       panel.innerHTML = `<div class="error-banner">${t("enlaces.sinconexion")}</div>`;
@@ -5531,6 +5535,20 @@
       if (soloFallidos.length) {
         panel.innerHTML = _htmlBannerFallidos(soloFallidos) +
           `<div class="error-banner">${t("enlaces.sin.servidores")}</div>`;
+        return;
+      }
+      const ocultos = Array.isArray(d.servidores_ocultos) ? d.servidores_ocultos.filter(Boolean) : [];
+      const filtro = Array.isArray(d.filtro_aplicado) ? d.filtro_aplicado.filter(Boolean) : [];
+      if (ocultos.length && filtro.length) {
+        panel.innerHTML = `
+          <div class="smart-notice info" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+            <span>Se encontraron enlaces en <strong>${escapeHtml(ocultos.join(", "))}</strong>, pero tu filtro de ZonaLeros solo permite <strong>${escapeHtml(filtro.join(", "))}</strong>.</span>
+            <span style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="verEnlaces({sinFiltro:true})">Ver todos los servidores</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="abrirConfig('zonaleros')">Configurar filtro</button>
+            </span>
+          </div>
+        `;
         return;
       }
       panel.innerHTML = `<div class="error-banner">${t("enlaces.sin.servidores")}</div>`;

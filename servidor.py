@@ -1637,9 +1637,7 @@ def _enlaces_extraer(url, on_progreso=None, hosters_permitidos=None,
                 # panel o los configurados para ZonaLeros), se aplica igual
                 # que a un resultado fresco
                 if hosters_permitidos:
-                    r = dict(r)
-                    r["servidores"] = _filtrar_servidores(
-                        r.get("servidores") or [], hosters_permitidos)
+                    r = _aplicar_filtro_servidores(r, hosters_permitidos)
                 return r
         if getattr(modulo, "__name__", "") == "zonaleros_copia":
             resultado = modulo.extraer(url, on_progreso=on_progreso,
@@ -1675,6 +1673,31 @@ def _filtrar_servidores(resultados, servidores_seleccionados=None):
     if not permitidos:
         return resultados
     return [s for s in resultados if (s.get("hoster") or "").lower() in permitidos]
+
+
+def _aplicar_filtro_servidores(resultado, filtro):
+    """Aplica _filtrar_servidores sobre una copia de resultado. Si había
+    servidores y el filtro ocultó alguno, anota 'filtro_aplicado' y
+    'servidores_ocultos' para que la interfaz lo informe con claridad."""
+    if not filtro or not isinstance(resultado, dict) or resultado.get("error"):
+        return resultado
+    orig = resultado.get("servidores") or []
+    filtrados = _filtrar_servidores(orig, filtro)
+    salida = dict(resultado)
+    salida["servidores"] = filtrados
+    if len(filtrados) < len(orig):
+        ids_ok = {id(x) for x in filtrados}
+        ocultos = []
+        for s in orig:
+            if id(s) in ids_ok:
+                continue
+            nombre = (s.get("hoster") or s.get("servidor") or "").strip()
+            if nombre and nombre not in ocultos:
+                ocultos.append(nombre)
+        if ocultos:
+            salida["filtro_aplicado"] = list(filtro)
+            salida["servidores_ocultos"] = ocultos
+    return salida
 
 
 def _label_de_url_episodio(url):
@@ -1722,7 +1745,8 @@ def _auto_encolar_zona(url, resultado):
     return resultado
 
 
-def _enlaces_lanzar(url, urls_seleccionadas=None, servidores_seleccionados=None):
+def _enlaces_lanzar(url, urls_seleccionadas=None, servidores_seleccionados=None,
+                    sin_filtro=False):
     """Devuelve la extracción si ya está en caché, o la arranca en un hilo
     y devuelve un id de tarea para sondearla. Así el panel no mantiene una
     conexión HTTP de 1-3 minutos que se cae con 'Failed to fetch' cuando
@@ -1738,13 +1762,12 @@ def _enlaces_lanzar(url, urls_seleccionadas=None, servidores_seleccionados=None)
             if url in _ENLACES_CACHE:
                 ts, r = _ENLACES_CACHE[url]
                 if time.time() - ts < _ENLACES_TTL:
+                    if sin_filtro:
+                        return dict(r)
                     # selección explícita manda; si no, filtro configurado de
                     # ZonaLeros (None para páginas que no son de zona-leros)
                     filtro = servidores_seleccionados or _servidores_zona(url)
-                    r = dict(r)
-                    if filtro:
-                        r["servidores"] = _filtrar_servidores(
-                            r.get("servidores") or [], filtro)
+                    r = _aplicar_filtro_servidores(r, filtro) if filtro else dict(r)
                     _auto_encolar_zona(url, r)
                     return r
     # si ya hay una extracción en curso de esta misma url, reusa la tarea
@@ -1756,10 +1779,12 @@ def _enlaces_lanzar(url, urls_seleccionadas=None, servidores_seleccionados=None)
                             "resultado": None, "parcial": None,
                             "urls_seleccionadas": urls_seleccionadas or [],
                             "servidores_seleccionados": servidores_seleccionados or [],
+                            "sin_filtro": bool(sin_filtro),
                             "ts": time.time()}
 
     def _trabajo():
         try:
+            filtro_sin_sel = None if sin_filtro else _servidores_zona(url)
             def _progreso(servidores, n_resueltos, n_total, titulo, episodios_fallidos=None):
                 # resultados parciales en vivo: el panel los muestra
                 # mientras la extracción sigue (series paralelas). Se aplica
@@ -1768,7 +1793,7 @@ def _enlaces_lanzar(url, urls_seleccionadas=None, servidores_seleccionados=None)
                 servidores = _filtrar_servidores(
                     servidores,
                     (_ENLACES_TAREAS[tid].get("servidores_seleccionados")
-                     or _servidores_zona(url)))
+                     or filtro_sin_sel))
                 _ENLACES_TAREAS[tid]["parcial"] = {
                     "servidores": servidores,
                     "n_resueltos": max(0, n_resueltos - len(episodios_fallidos or [])),
@@ -1816,18 +1841,16 @@ def _enlaces_lanzar(url, urls_seleccionadas=None, servidores_seleccionados=None)
                 # selección de temporadas/capítulos, encolar lo elegido solo.
                 _auto_encolar_zona(url, _ENLACES_TAREAS[tid]["resultado"])
             else:
+                filtro_zona = None if sin_filtro else _servidores_zona(url)
                 resultado = _enlaces_extraer(url, on_progreso=_progreso,
-                                             hosters_permitidos=_servidores_zona(url))
+                                             hosters_permitidos=filtro_zona)
                 # post-filtro de defensa: las páginas de juego/película de
                 # ZonaLeros resuelven TODOS sus botones sin mirar
                 # hosters_permitidos (el filtro interno solo cubre series),
                 # así que se recorta aquí al resultado final también.
-                filtro_zona = _servidores_zona(url)
                 if filtro_zona and isinstance(resultado, dict) \
                         and not resultado.get("error"):
-                    resultado = dict(resultado)
-                    resultado["servidores"] = _filtrar_servidores(
-                        resultado.get("servidores") or [], filtro_zona)
+                    resultado = _aplicar_filtro_servidores(resultado, filtro_zona)
                 # Reintento automático (UNA pasada): los episodios que
                 # quedaron como fallidos se re-extraen en paralelo sobre la
                 # misma página de la serie antes de entregar el resultado.
@@ -1862,7 +1885,8 @@ def _enlaces_lanzar(url, urls_seleccionadas=None, servidores_seleccionados=None)
                 # Descarga automática (config ZonaLeros): juegos/películas
                 # quedan en cola solos al terminar la extracción; en series
                 # pasa al resolver la selección de temporadas/capítulos.
-                _auto_encolar_zona(url, _ENLACES_TAREAS[tid]["resultado"])
+                if not sin_filtro:
+                    _auto_encolar_zona(url, _ENLACES_TAREAS[tid]["resultado"])
             # Serie resuelta completa: registrar los hosters detectados en el
             # catálogo (por URL de su página) para que los próximos escaneos
             # ofrezcan en el panel solo los servidores que usa ESTA serie.
@@ -3922,7 +3946,8 @@ class Manejador(BaseHTTPRequestHandler):
             self._json(_enlaces_lanzar(
                 url,
                 urls_seleccionadas=seleccion.get("urls"),
-                servidores_seleccionados=seleccion.get("servidores")))
+                servidores_seleccionados=seleccion.get("servidores"),
+                sin_filtro=bool(datos.get("sin_filtro"))))
         elif ruta == "/api/catalogo/iniciar":
             _catalogo().iniciar(revisar=bool(datos.get("revisar")))
             self._json(_catalogo().estado_publico())

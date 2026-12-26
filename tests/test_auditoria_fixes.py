@@ -187,6 +187,20 @@ class TestServidorFixes(unittest.TestCase):
         self.assertIn("if (!tieneInstanciaUnica) return;", src[idx_bq:idx_bq + 100])
         self.assertIn("if (tieneInstanciaUnica && app.isPackaged && !esPortable)", src)
 
+    def test_aplicar_filtro_servidores_reporta_ocultos_sin_mutar(self):
+        orig = {
+            "titulo": "Pelicula",
+            "servidores": [
+                {"servidor": "Mega", "hoster": "Mega", "enlaces": [{"url": "https://mega.nz/1"}]},
+                {"servidor": "1Fichier", "hoster": "1Fichier", "enlaces": [{"url": "https://1fichier.com/?1"}]},
+            ],
+        }
+        filtrado = servidor._aplicar_filtro_servidores(orig, ["MediaFire", "Rootz"])
+        self.assertEqual(filtrado["servidores"], [])
+        self.assertEqual(filtrado["filtro_aplicado"], ["MediaFire", "Rootz"])
+        self.assertEqual(filtrado["servidores_ocultos"], ["Mega", "1Fichier"])
+        self.assertEqual(len(orig["servidores"]), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -177,6 +177,14 @@
       } catch (e) { panel.innerHTML = `<div class="error-banner">${escapeHtml(e.message)}</div>`; }
     }
 
+    function ocultarPanelAnalisis() {
+      const panel = $("#panel-analisis-enlaces");
+      if (panel) {
+        panel.style.display = "none";
+        panel.innerHTML = "";
+      }
+    }
+
     async function analizarEnlaceNormal() {
       const url = $("#url").value.trim();
       if (!url) return verEnlaces();
@@ -189,7 +197,7 @@
         const r = await fetch("/api/enlaces/escaneo", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({url})});
         const d = await r.json();
         if (d.error) { renderAnalisisEnlaces(d); return; }
-        if (d.tipo === "flujo_actual") return verEnlaces();
+        if (d.tipo === "flujo_actual") { ocultarPanelAnalisis(); return verEnlaces(); }
         tareaAnalisisEnlaces = d.tarea;
         let fallosPoll = 0;
         while (tareaAnalisisEnlaces) {
@@ -218,7 +226,7 @@
             // La página es de un juego/película/episodio (no una serie): no hay
             // temporadas que seleccionar, así que pasamos directo a extraer los
             // enlaces reales (el backend ya sabe resolver esas páginas).
-            if (!res || res.tipo !== "serie") return verEnlaces();
+            if (!res || res.tipo !== "serie") { ocultarPanelAnalisis(); return verEnlaces(); }
             renderAnalisisEnlaces(res);
             break;
           }

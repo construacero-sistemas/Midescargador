@@ -289,6 +289,8 @@ async function probarPaginaDeJuegoNoSeQuedaEnFlujoNormal() {
   await analizarEnlaceNormal();
   assert.strictEqual(window.__verEnlaces, true,
     "una página de juego (tipo 'pagina') debe disparar verEnlaces() para extraer los enlaces");
+  assert.strictEqual(doc.querySelector("#panel-analisis-enlaces").style.display, "none",
+    "debe ocultar #panel-analisis-enlaces al pasar a verEnlaces()");
   console.log("ok  una página de juego dispara verEnlaces() en vez de quedarse en 'flujo normal'");
 }
 
@@ -302,6 +304,8 @@ async function probarPaginaDePeliculaNoSeQuedaEnFlujoNormal() {
   await analizarEnlaceNormal();
   assert.strictEqual(window.__verEnlaces, true,
     "una página de película (tipo 'pagina') debe disparar verEnlaces() para extraer los enlaces");
+  assert.strictEqual(doc.querySelector("#panel-analisis-enlaces").style.display, "none",
+    "debe ocultar #panel-analisis-enlaces al pasar a verEnlaces()");
   console.log("ok  una página de película dispara verEnlaces() en vez de quedarse en 'flujo normal'");
 }
 
