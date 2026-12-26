@@ -14,6 +14,8 @@ const SERVIDOR = "http://127.0.0.1:17890";
 function setStatus(estado, texto) {
   $("status-box").className = "status-box " + estado;
   $("status-text").textContent = texto;
+  const retry = $("btn-reintentar-srv");
+  if (retry) retry.hidden = (estado !== "err");
 }
 
 function setSesion(d) {
@@ -81,7 +83,7 @@ btnExportar.addEventListener("click", async () => {
         .some(d => dom === d || dom.endsWith("." + d));
     });
     if (!relevantes.length) {
-      txtExportar.textContent = "✗ No hay cookies de YouTube/Google en este perfil";
+      txtExportar.textContent = "No hay cookies de YouTube/Google en este perfil";
       return;
     }
     txtExportar.textContent = "Enviando al servidor…";
@@ -99,18 +101,18 @@ btnExportar.addEventListener("click", async () => {
     });
     const d = await r.json().catch(() => ({}));
     if (d.activa) {
-      txtExportar.textContent = "✓ Sesión exportada y validada por YouTube";
+      txtExportar.textContent = "Sesión exportada y validada por YouTube";
       setSesion({ activa: true, edad_min: 0 });
     } else if (d.rotada) {
-      txtExportar.textContent = "✗ Cookies rechazadas por YouTube (vencidas)";
+      txtExportar.textContent = "Cookies rechazadas por YouTube (vencidas)";
       setSesion({ rotada: true });
     } else if (d.error) {
-      txtExportar.textContent = "✗ " + d.error;
+      txtExportar.textContent = d.error;
     } else {
-      txtExportar.textContent = "✗ La sesión quedó incompleta";
+      txtExportar.textContent = "La sesión quedó incompleta";
     }
   } catch (e) {
-    txtExportar.textContent = "✗ Error: " + (e.message || String(e));
+    txtExportar.textContent = "Error: " + (e.message || String(e));
   } finally {
     setTimeout(() => { txtExportar.textContent = TEXTO_EXPORTAR; }, 3500);
     setTimeout(() => { btnExportar.disabled = false; }, 400);
@@ -129,10 +131,10 @@ btnCarpeta.addEventListener("click", async () => {
   try {
     const r = await mdmFetch(SERVIDOR + "/api/carpeta", { method: "POST" });
     const d = await r.json().catch(() => ({}));
-    if (d.ok) txtCarpeta.textContent = "✓ Carpeta abierta en el explorador";
-    else txtCarpeta.textContent = "✗ " + (d.error || "El servidor no pudo abrirla");
+    if (d.ok) txtCarpeta.textContent = "Carpeta abierta en el explorador";
+    else txtCarpeta.textContent = d.error || "El servidor no pudo abrirla";
   } catch (e) {
-    txtCarpeta.textContent = "✗ Servidor apagado";
+    txtCarpeta.textContent = "Servidor apagado";
   }
   setTimeout(() => { txtCarpeta.textContent = TEXTO_CARPETA; }, 3000);
   setTimeout(() => { btnCarpeta.disabled = false; }, 400);
@@ -152,18 +154,13 @@ try {
   });
 } catch (_e) { /* storage opcional */ }
 
+const btnReintentarSrv = $("btn-reintentar-srv");
+if (btnReintentarSrv) {
+  btnReintentarSrv.addEventListener("click", () => cargarEstado());
+}
+
 $("btn-recargar").addEventListener("click", () => {
   const t = $("btn-reload-text");
-  try {
-    chrome.runtime.reload();
-    t.textContent = "✓ Extensión recargada";
-  } catch (_) {
-    // no-op: reload() no lanza error en MV3 cuando falla
-  }
-  // Siempre abrir chrome://extensions como respaldo,
-  // porque reload() puede fallar silenciosamente
-  setTimeout(() => {
-    chrome.tabs.create({ url: "chrome://extensions" });
-  }, 200);
   t.textContent = "Abriendo chrome://extensions…";
+  chrome.tabs.create({ url: "chrome://extensions" });
 });

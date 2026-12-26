@@ -2956,6 +2956,20 @@ def _abrir_carpeta(ruta):
         return False, "no se pudo abrir la carpeta: %s" % e
 
 
+def _nombre_corto_url(url):
+    """Fallback legible para una tarjeta cuando falla el resolver: nombre de
+    archivo sugerido o dominio + final de ruta (nunca el mensaje de error)."""
+    try:
+        p = urllib.parse.urlparse(url or "")
+        partes = [urllib.parse.unquote(s) for s in p.path.split("/") if s]
+        for s in reversed(partes):
+            if s.lower() not in ("file", "download", "view", "d") and len(s) > 2:
+                return s[:90]
+        return (p.hostname or url or "descarga")[:90]
+    except Exception:
+        return (url or "descarga")[:90]
+
+
 class Gestor:
     def __init__(self):
         self.trabajos = {}
@@ -3010,7 +3024,7 @@ class Gestor:
         if resuelto and resuelto.get("error"):
             t = motor.Descarga(url, carpeta, segmentos=segmentos,
                                limite_bps=bps)
-            t.nombre = "⚠ " + resuelto["error"]
+            t.nombre = _nombre_corto_url(url)
             t.error = resuelto["error"]
             t.estado = "error"
             _registrar_error(t)
@@ -3031,7 +3045,7 @@ class Gestor:
             except Exception as e:
                 t = motor.Descarga(url, carpeta, segmentos=segmentos,
                                    limite_bps=bps)
-                t.nombre = "⚠ " + str(e)[:80]
+                t.nombre = _nombre_corto_url(url)
                 t.error = str(e)
                 t.estado = "error"
                 _registrar_error(t)

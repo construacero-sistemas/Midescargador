@@ -28,7 +28,7 @@
 
       --text-primary: #f8fafc;
       --text-secondary: #94a3b8;
-      --text-muted: #64748b;
+      --text-muted: #8b9bb4;
       --text-inverse: #0f172a;
 
       --primary: #3b82f6;
@@ -161,7 +161,7 @@
       --chip-azulclaro-text: #1d4ed8;
       --chip-azulclaro2-text: #1d4ed8;
       --chip-violeta-text: #6d28d9;
-      --chip-verde-text: #059669;
+      --chip-verde-text: #047857;
       --chip-dorado-text: #b45309;
 
       /* vidrio + logo en claro */
@@ -1420,16 +1420,16 @@
     .downloads-list {
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 10px;
     }
 
     .download-card {
       background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-lg);
-      padding: 18px 20px;
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
       box-shadow: var(--shadow-sm);
-      transition: all var(--transition-smooth);
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
       position: relative;
       overflow: hidden;
     }
@@ -1437,28 +1437,27 @@
     .download-card:hover {
       border-color: rgba(59, 130, 246, 0.35);
       box-shadow: var(--shadow-md);
-      transform: translateY(-1px);
     }
 
     .download-top {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
     }
 
     .file-avatar-info {
       display: flex;
-      align-items: flex-start;
-      gap: 14px;
+      align-items: center;
+      gap: 12px;
       min-width: 0;
       flex: 1;
     }
 
     .file-type-avatar {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
       background: var(--bg-surface-elevated);
       border: 1px solid var(--border-subtle);
       display: flex;
@@ -1466,7 +1465,6 @@
       justify-content: center;
       color: var(--primary);
       flex-shrink: 0;
-      margin-top: 2px;
     }
 
     .file-type-avatar.video { color: #f43f5e; background: rgba(244, 63, 94, 0.12); border-color: rgba(244, 63, 94, 0.25); }
@@ -1481,23 +1479,22 @@
     }
 
     .file-name {
-      font-size: 14.5px;
+      font-size: 13.5px;
       font-weight: 700;
       color: var(--text-primary);
       word-break: break-all;
-      line-height: 1.4;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
+      line-height: 1.3;
+      white-space: nowrap;
       overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .file-badges {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       flex-wrap: wrap;
-      margin-top: 6px;
+      margin-top: 4px;
     }
 
     .badge {
@@ -1570,13 +1567,13 @@
 
     /* Progress bar 2.0 with glow & shimmer stream */
     .progress-container {
-      margin: 14px 0 10px;
-      height: 8px;
+      margin: 9px 0 7px;
+      height: 6px;
       background: var(--bg-input);
       border-radius: var(--radius-pill);
       overflow: hidden;
       position: relative;
-      border: 1px solid rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
     }
 
     .progress-bar {
@@ -1638,9 +1635,27 @@
     .download-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
-      margin-top: 14px;
+      gap: 6px;
+      margin-top: 9px;
       flex-wrap: wrap;
+    }
+    .download-actions .btn-quitar {
+      margin-left: auto;
+      color: var(--text-muted);
+    }
+    .download-actions .btn-quitar:hover {
+      color: var(--danger);
+      background: var(--danger-bg);
+    }
+    .download-actions .btn-cancelar-subtle {
+      background: transparent;
+      border: 1px solid var(--border-medium);
+      color: var(--text-secondary);
+    }
+    .download-actions .btn-cancelar-subtle:hover {
+      border-color: var(--danger-border);
+      color: var(--danger);
+      background: var(--danger-bg);
     }
 
     .decompression-badge {
@@ -1907,7 +1922,7 @@
       font-family: "JetBrains Mono", monospace;
       font-size: 12px;
       line-height: 1.7;
-      color: #94a3b8;
+      color: var(--text-primary);
       white-space: pre-wrap;
       word-break: break-all;
       max-height: 52vh;
@@ -2238,7 +2253,7 @@
       min-width: 0;
       padding: 10px 14px;
       border-radius: 10px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-medium);
       background: var(--bg-input, var(--bg-surface));
       color: var(--text-primary);
       font-size: 14px;
@@ -2251,7 +2266,7 @@
     }
     .yt-player-wrap {
       background: var(--bg-surface);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-medium);
       border-radius: 14px;
       overflow: visible;
       margin-bottom: 18px;
@@ -2317,8 +2332,8 @@
       min-width: 245px;
       max-height: 320px;
       overflow-y: auto;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-medium);
       border-radius: 12px;
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
       padding: 6px;
@@ -2352,7 +2367,7 @@
     }
     .yt-dl-sep {
       height: 1px;
-      background: var(--border);
+      background: var(--border-subtle);
       margin: 4px 6px;
     }
     .yt-dl-status {
@@ -2367,7 +2382,7 @@
     }
     .yt-card {
       background: var(--bg-surface);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-medium);
       border-radius: 12px;
       overflow: hidden;
       cursor: pointer;
@@ -2441,10 +2456,17 @@
       padding: 6px 10px;
       border-radius: 8px;
       background: var(--bg-surface);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-medium);
       margin-bottom: 12px;
       display: none;
     }
+    .yt-dl-feedback {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--success);
+      display: none;
+    }
+    .yt-dl-feedback.error { color: var(--danger); }
     .yt-more-wrap {
       display: flex;
       justify-content: center;
@@ -2455,8 +2477,8 @@
       display: flex;
       gap: 6px;
       padding: 10px 20px 0;
-      border-bottom: 1px solid var(--border);
-      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-surface-elevated);
       flex-wrap: wrap;
     }
     .config-tab {
@@ -2485,10 +2507,92 @@
       font-weight: 600;
       padding: 2px 8px;
       border-radius: 999px;
-      background: rgba(34, 197, 94, 0.14);
-      color: #22c55e;
+      background: var(--success-bg);
+      color: var(--success);
       margin-left: 8px;
       vertical-align: middle;
+    }
+    .queue-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .queue-filters {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .queue-filter-btn {
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      border-radius: var(--radius-pill);
+      padding: 4px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s, border-color .15s, color .15s;
+    }
+    .queue-filter-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--border-medium);
+    }
+    .queue-filter-btn.active {
+      background: var(--primary-glow);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .queue-search-input {
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-medium);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-size: 12px;
+      min-width: 190px;
+      outline: none;
+    }
+    .queue-search-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary-glow);
+    }
+    .queue-live-summary {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-family: "JetBrains Mono", monospace;
+    }
+    .md-toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 9999;
+      max-width: 400px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #f8fafc;
+      background: #0f172a;
+      border: 1px solid rgba(34, 197, 94, 0.55);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity .18s ease, transform .18s ease;
+    }
+    .md-toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .md-toast.error {
+      border-color: rgba(239, 68, 68, 0.7);
     }
     .downloads-header {
       display: flex;
@@ -2886,14 +2990,14 @@
   <!-- Normal download pre-scan: intentionally separate from Catalogo -->
   <div class="links-panel" id="panel-analisis-enlaces" style="display:none;"></div>
   <!-- Catalogo ZonaLeros (modal / pestana) -->
-  <div id="catalogo-panel" class="modal-overlay" style="display:none;">
+  <div id="catalogo-panel" class="modal-overlay" role="dialog" aria-modal="true" style="display:none;">
     <div class="modal-card" style="max-width:760px;">
       <div class="modal-header">
         <div class="modal-title">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"></path></svg>
           <span data-i18n="catalogo.titulo">Catalogo ZonaLeros</span>
         </div>
-        <button class="btn btn-ghost btn-sm" id="btn-catalogo-cerrar">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-catalogo-cerrar" aria-label="Cerrar catálogo">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
@@ -2952,21 +3056,39 @@
       </svg>
       <span data-i18n="lista.titulo">Cola de Descargas</span>
       <span class="downloads-count" id="count-descargas">0</span>
+      <span class="queue-live-summary" id="queue-live-summary"></span>
     </div>
     <div class="downloads-actions" id="queue-batch-actions" style="display:none;">
       <button type="button" class="btn btn-ghost btn-sm" id="btn-cola-pausar-todo" title="Pausar todas las descargas activas">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
-        <span>Pausar todo</span>
+        <span data-i18n="cola.pausar_todo">Pausar todo</span>
       </button>
       <button type="button" class="btn btn-ghost btn-sm" id="btn-cola-reanudar-todo" title="Reanudar todas las descargas pausadas">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-        <span>Reanudar todo</span>
+        <span data-i18n="cola.reanudar_todo">Reanudar todo</span>
+      </button>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-cola-reintentar-fallidas" title="Reintentar todas las descargas con error" style="display:none;">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+        <span data-i18n="cola.reintentar_fallidas">Reintentar fallidas</span>
+      </button>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-cola-limpiar-errores" title="Quitar de la lista las descargas con error" style="display:none;">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+        <span data-i18n="cola.limpiar_errores">Limpiar errores</span>
       </button>
       <button type="button" class="btn btn-ghost btn-sm" id="btn-cola-limpiar-completadas" title="Quitar de la lista las descargas ya completadas">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path></svg>
-        <span>Limpiar completadas</span>
+        <span data-i18n="cola.limpiar_completadas">Limpiar completadas</span>
       </button>
     </div>
+  </div>
+  <div class="queue-toolbar" id="queue-toolbar" style="display:none;">
+    <div class="queue-filters" role="group" aria-label="Filtrar descargas">
+      <button type="button" class="queue-filter-btn active" data-qfilter="todas">Todas</button>
+      <button type="button" class="queue-filter-btn" data-qfilter="activas">Activas</button>
+      <button type="button" class="queue-filter-btn" data-qfilter="errores">Errores</button>
+      <button type="button" class="queue-filter-btn" data-qfilter="completadas">Completadas</button>
+    </div>
+    <input type="search" class="queue-search-input" id="queue-search" placeholder="Filtrar por nombre o servidor…" aria-label="Buscar en la cola">
   </div>
 
   <div class="downloads-list" id="lista">
@@ -3014,7 +3136,7 @@
 <!-- ==========================================================================
      LOG MODAL
      ========================================================================== -->
-<div id="log-panel" class="modal-overlay" style="display:none;">
+<div id="log-panel" class="modal-overlay" role="dialog" aria-modal="true" style="display:none;">
   <div class="modal-card">
     <div class="modal-header">
       <div class="modal-title">
@@ -3025,21 +3147,21 @@
         <span data-i18n="log.titulo">Registro de Eventos y Diagnósticos</span>
       </div>
       <div style="display:flex; gap:8px;">
-        <button class="btn btn-secondary btn-sm" id="log-refrescar">
+        <button type="button" class="btn btn-secondary btn-sm" id="log-refrescar">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="23 4 23 10 17 10"></polyline>
             <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
           </svg>
           <span data-i18n="log.actualizar">Actualizar</span>
         </button>
-        <button class="btn btn-danger btn-sm" id="log-limpiar">
+        <button type="button" class="btn btn-danger btn-sm" id="log-limpiar">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="3 6 5 6 21 6"></polyline>
             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
           </svg>
           <span data-i18n="log.limpiar">Limpiar</span>
         </button>
-        <button class="btn btn-ghost btn-sm" id="log-cerrar">
+        <button type="button" class="btn btn-ghost btn-sm" id="log-cerrar" aria-label="Cerrar registro">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -3056,7 +3178,7 @@
 <!-- ==========================================================================
      CONFIG MODAL (sesiones y ajustes)
      ========================================================================== -->
-<div id="config-panel" class="modal-overlay" style="display:none;">
+<div id="config-panel" class="modal-overlay" role="dialog" aria-modal="true" style="display:none;">
   <div class="modal-card" style="max-width:640px;">
     <div class="modal-header">
       <div class="modal-title">
@@ -3066,7 +3188,7 @@
         </svg>
         <span data-i18n="config.titulo">Configuración y sesiones</span>
       </div>
-      <button class="btn btn-ghost btn-sm" id="config-cerrar" aria-label="Cerrar configuración">
+      <button type="button" class="btn btn-ghost btn-sm" id="config-cerrar" aria-label="Cerrar configuración">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="6" x2="6" y2="18"></line>
           <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -3074,10 +3196,10 @@
       </button>
     </div>
     <div class="config-tabs" role="tablist">
-      <button type="button" class="config-tab active" data-config-tab="general">General</button>
-      <button type="button" class="config-tab" data-config-tab="zonaleros">ZonaLeros</button>
-      <button type="button" class="config-tab" data-config-tab="drive">Google Drive</button>
-      <button type="button" class="config-tab" data-config-tab="sesiones">Sesiones</button>
+      <button type="button" role="tab" aria-selected="true" class="config-tab active" data-config-tab="general" data-i18n="config.tab.general">General</button>
+      <button type="button" role="tab" aria-selected="false" class="config-tab" data-config-tab="zonaleros">ZonaLeros</button>
+      <button type="button" role="tab" aria-selected="false" class="config-tab" data-config-tab="drive">Google Drive</button>
+      <button type="button" role="tab" aria-selected="false" class="config-tab" data-config-tab="sesiones" data-i18n="config.tab.sesiones">Sesiones</button>
     </div>
     <div class="modal-body">
       <div class="config-pane active" data-config-pane="general">
@@ -3311,7 +3433,9 @@
 
       <div class="session-card">
         <div class="session-card-left">
-          <div class="session-logo youtube">▶</div>
+          <div class="session-logo youtube" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          </div>
           <div>
             <div class="session-name" data-i18n="sesion.youtube">YouTube (Google)</div>
             <div class="session-estado" id="sesion-estado-youtube" data-i18n="sesion.comprobando">Comprobando…</div>
@@ -3338,7 +3462,9 @@
 
       <div class="session-card">
         <div class="session-card-left">
-          <div class="session-logo tiktok">♪</div>
+          <div class="session-logo tiktok" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+          </div>
           <div>
             <div class="session-name" data-i18n="sesion.tiktok">TikTok</div>
             <div class="session-estado" id="sesion-estado-tiktok" data-i18n="sesion.comprobando">Comprobando…</div>
@@ -3358,7 +3484,7 @@
 <!-- ==========================================================================
      INFO MODAL (qué es y cómo funciona)
      ========================================================================== -->
-<div id="info-panel" class="modal-overlay" style="display:none;">
+<div id="info-panel" class="modal-overlay" role="dialog" aria-modal="true" style="display:none;">
   <div class="modal-card" style="max-width:720px;">
     <div class="modal-header">
       <div class="modal-title">
@@ -3369,7 +3495,7 @@
         </svg>
         <span data-i18n="info.titulo">Información de MiDescargador</span>
       </div>
-      <button class="btn btn-ghost btn-sm" id="info-cerrar">
+      <button type="button" class="btn btn-ghost btn-sm" id="info-cerrar" aria-label="Cerrar información">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="6" x2="6" y2="18"></line>
           <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -3677,7 +3803,7 @@
 <!-- ==========================================================================
      UPDATE MODAL (UI/UX 2.0)
      ========================================================================== -->
-<div id="update-panel" class="modal-overlay" style="display:none;">
+<div id="update-panel" class="modal-overlay" role="dialog" aria-modal="true" style="display:none;">
   <div class="modal-card" style="max-width:520px;">
     <div class="modal-header">
       <div class="modal-title">
@@ -3688,7 +3814,7 @@
         </svg>
         <span data-i18n="update.titulo">Actualización de MiDescargador</span>
       </div>
-      <button class="btn btn-ghost btn-sm" id="update-cerrar">
+      <button type="button" class="btn btn-ghost btn-sm" id="update-cerrar" aria-label="Cerrar actualización">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="6" x2="6" y2="18"></line>
           <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -3744,7 +3870,7 @@
 <!-- ==========================================================================
      PLAYER MODAL (reproducción integrada en el panel)
      ========================================================================== -->
-<div id="player-panel" class="modal-overlay" style="display:none;">
+<div id="player-panel" class="modal-overlay" role="dialog" aria-modal="true" style="display:none;">
   <div class="modal-card" style="max-width:960px;">
     <div class="modal-header">
       <div class="modal-title" style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
@@ -3754,11 +3880,11 @@
         <span id="player-titulo" data-i18n="player.titulo">Reproduciendo</span>
       </div>
       <div style="display:flex; gap:8px;">
-        <button class="btn btn-secondary btn-sm" id="player-vlc" data-i18n-attr="title:player.vlc.title" title="Reproducir con VLC externo (o tu reproductor por defecto)">
+        <button type="button" class="btn btn-secondary btn-sm" id="player-vlc" data-i18n-attr="title:player.vlc.title" title="Reproducir con VLC externo (o tu reproductor por defecto)">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
           <span data-i18n="player.vlc">Abrir con VLC</span>
         </button>
-        <button class="btn btn-ghost btn-sm" id="player-cerrar" data-i18n-attr="title:player.cerrar.title" title="Cerrar reproductor">
+        <button type="button" class="btn btn-ghost btn-sm" id="player-cerrar" aria-label="Cerrar reproductor" data-i18n-attr="title:player.cerrar.title" title="Cerrar reproductor">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -3780,7 +3906,7 @@
 <!-- ==========================================================================
      YOUTUBE SEARCH & HYBRID PLAYER MODAL
      ========================================================================== -->
-<div id="youtube-panel" class="modal-overlay" style="display:none;">
+<div id="youtube-panel" class="modal-overlay" role="dialog" aria-modal="true" style="display:none;">
   <div class="modal-card" style="max-width:1120px; width:96vw; max-height:92vh; display:flex; flex-direction:column;">
     <div class="modal-header">
       <div class="modal-title">
@@ -3788,9 +3914,9 @@
           <rect x="2" y="5" width="20" height="14" rx="4" ry="4"></rect>
           <polygon points="10 9 15 12 10 15 10 9" fill="#ef4444"></polygon>
         </svg>
-        <span>YouTube — Buscar, Ver y Descargar</span>
+        <span data-i18n="yt.titulo">YouTube — Buscar, Ver y Descargar</span>
       </div>
-      <button class="btn btn-ghost btn-sm" id="btn-youtube-cerrar" title="Cerrar YouTube">
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-youtube-cerrar" aria-label="Cerrar YouTube" title="Cerrar YouTube">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="6" x2="6" y2="18"></line>
           <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -3827,13 +3953,13 @@
             <div id="yt-player-channel" class="yt-player-channel"></div>
           </div>
           <div class="yt-player-actions">
-            <span id="yt-dl-feedback" style="font-size:12px; font-weight:600; color:#22c55e; display:none;"></span>
+            <span id="yt-dl-feedback" class="yt-dl-feedback"></span>
             <button type="button" class="btn btn-ghost btn-sm" id="yt-btn-copiar" title="Copiar enlace del video">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
               </svg>
-              <span>Copiar</span>
+              <span data-i18n="enlaces.copiar">Copiar</span>
             </button>
             <button type="button" class="btn btn-secondary btn-sm" id="yt-btn-modo" title="Alternar entre YouTube y reproductor nativo sin anuncios">
               Sin anuncios (nativo)
@@ -3845,11 +3971,16 @@
                   <polyline points="7 10 12 15 17 10"></polyline>
                   <line x1="12" y1="15" x2="12" y2="3"></line>
                 </svg>
-                <span>Descargar ▾</span>
+                <span data-i18n="enlaces.descargar">Descargar</span>
               </button>
               <div id="yt-dl-menu" class="yt-dl-menu"></div>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" id="yt-btn-cerrar-player" title="Ocultar reproductor">✕</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="yt-btn-cerrar-player" aria-label="Ocultar reproductor" title="Ocultar reproductor">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
           </div>
         </div>
       </div>
@@ -3965,6 +4096,14 @@
       "aviso.zona.pivi": "PiviGames detectado: si el archivo pide contraseña, suele ser <strong>pivigames</strong> (cámbiala en Configuración si falla)",
       "aviso.zona.karan": "KaranPC detectado: se buscarán enlaces directos, hosters conocidos y GloTorrents. La contraseña depende del programa.",
       "lista.titulo": "Cola de Descargas",
+      "cola.pausar_todo": "Pausar todo",
+      "cola.reanudar_todo": "Reanudar todo",
+      "cola.reintentar_fallidas": "Reintentar fallidas",
+      "cola.limpiar_errores": "Limpiar errores",
+      "cola.limpiar_completadas": "Limpiar completadas",
+      "config.tab.general": "General",
+      "config.tab.sesiones": "Sesiones",
+      "yt.titulo": "YouTube — Buscar, Ver y Descargar",
       "empty.title": "Aún no hay descargas activas",
       "empty.desc": "Pega enlaces en el cuadro superior o usa el botón de descarga flotante en tus videos.",
       "hosters.label": "Soporte Directo",
@@ -3979,7 +4118,7 @@
       "config.lang.title": "Idioma / Language",
       "config.lang.aviso": "Elige el idioma de la interfaz (se guarda en tu navegador).",
       "config.sesiones": "Sesiones de descarga",
-      "config.sesiones.nota": "Iniciar sesión permite descargar videos que exigen cuenta (anti-bot de YouTube, mayor calidad y menos bloqueos en TikTok). Al pulsar «Iniciar sesión» se abre Chrome: completa el login en la ventana y la sesión se guarda automáticamente (las cookies no salen de tu equipo). Requiere Chrome cerrado.",
+      "config.sesiones.nota": "Iniciar sesión permite descargar videos que exigen cuenta (anti-bot de YouTube, mayor calidad y menos bloqueos en TikTok). Al pulsar «Iniciar sesión» se abre Chrome en un perfil aislado (funciona incluso con tu Chrome abierto) y la sesión se guarda automáticamente.",
       "config.update.titulo": "Actualizaciones",
       "config.update.nota": "La aplicación busca actualizaciones automáticamente al abrir y cada 4 horas. También puedes comprobarlas ahora.",
       "config.update.buscar": "Buscar actualizaciones",
@@ -4284,6 +4423,14 @@
       "aviso.zona.pivi": "PiviGames detected: if the file asks for a password it is usually <strong>pivigames</strong> (change it in Settings if it fails)",
       "aviso.zona.karan": "KaranPC detected: direct links, known hosters and GloTorrents will be searched. The password depends on the program.",
       "lista.titulo": "Download Queue",
+      "cola.pausar_todo": "Pause all",
+      "cola.reanudar_todo": "Resume all",
+      "cola.reintentar_fallidas": "Retry failed",
+      "cola.limpiar_errores": "Clear errors",
+      "cola.limpiar_completadas": "Clear completed",
+      "config.tab.general": "General",
+      "config.tab.sesiones": "Sessions",
+      "yt.titulo": "YouTube — Search, Watch & Download",
       "empty.title": "No active downloads yet",
       "empty.desc": "Paste links into the box above or use the floating download button on your videos.",
       "hosters.label": "Direct Support",
@@ -4298,7 +4445,7 @@
       "config.lang.title": "Language",
       "config.lang.aviso": "Choose the interface language (saved in your browser).",
       "config.sesiones": "Download sessions",
-      "config.sesiones.nota": "Signing in lets you download videos that require an account (YouTube anti-bot, higher quality and fewer blocks on TikTok). When you press “Sign in”, Chrome opens: complete the login in the window and the session is saved automatically (cookies never leave your computer). Requires Chrome to be closed.",
+      "config.sesiones.nota": "Signing in lets you download videos that require an account (YouTube anti-bot, higher quality and fewer blocks on TikTok). Pressing “Sign in” opens Chrome in an isolated profile (works even with your Chrome open) and the session is saved automatically.",
       "config.update.titulo": "Updates",
       "config.update.nota": "The app checks for updates automatically on launch and every 4 hours. You can also check now.",
       "config.update.buscar": "Check for updates",
@@ -4700,6 +4847,9 @@
     const estadoClass = dato.estado.replace(/\s+/g, '-');
     const isActive = dato.estado === "descargando" || dato.estado === "uniendo";
 
+    const nombreBase = (dato.nombre || "").startsWith("⚠ ") && dato.estado === "descargando"
+      ? (dato.url || dato.nombre).replace(/^https?:\/\/(www\.)?/, "")
+      : (dato.nombre || dato.url || "").replace(/^⚠\s+/, "");
     div.innerHTML = `
       <div class="download-top">
         <div class="file-avatar-info">
@@ -4707,7 +4857,7 @@
             ${av.svg}
           </div>
           <div class="file-details">
-            <div class="file-name" title="${escapeHtml(dato.nombre || dato.url)}">${escapeHtml(dato.nombre || dato.url)}</div>
+            <div class="file-name" title="${escapeHtml(dato.url || nombreBase)}">${escapeHtml(nombreBase)}</div>
             <div class="file-badges">
               <span class="badge">${dato.tipo === "yt-dlp" ? t("badge.video") : dato.tipo === "torrent" ? t("badge.torrent") : t("badge.http")}</span>
               ${dato.categoria && !(dato.tipo === "yt-dlp" && dato.categoria === "Videos") ? `<span class="badge">${escapeHtml(dato.categoria)}</span>` : ""}
@@ -4800,7 +4950,7 @@
           </button>
         ` : ""}
         ${["descargando", "esperando", "pausada", "uniendo"].includes(dato.estado) ? `
-          <button class="btn btn-danger btn-sm" data-acc="cancelar">
+          <button type="button" class="btn btn-sm btn-cancelar-subtle" data-acc="cancelar" title="Detener esta descarga">
             ${ICONS.cancel} <span>${t("tarjeta.cancelar")}</span>
           </button>
         ` : ""}
@@ -4825,12 +4975,12 @@
             <span>${t("tarjeta.subir_drive")}</span>
           </button>
         ` : ""}
-        ${["completa", "error", "cancelada", "pausada"].includes(dato.estado) ? `
-          <button class="btn btn-secondary btn-sm" data-acc="abrir">
+        ${["completa", "error", "cancelada", "pausada"].includes(dato.estado) && !(dato.estado === "error" && !dato.descargado) ? `
+          <button type="button" class="btn btn-secondary btn-sm" data-acc="abrir">
             ${ICONS.folder} <span>${t("tarjeta.abrir")}</span>
           </button>
         ` : ""}
-        <button class="btn btn-ghost btn-sm btn-danger" data-acc="borrar" title="${t("tarjeta.quitar.title")}">
+        <button type="button" class="btn btn-ghost btn-sm btn-quitar" data-acc="borrar" title="Quitar esta tarjeta de la lista">
           ${ICONS.trash} <span>${t("tarjeta.quitar")}</span>
         </button>
       </div>
@@ -5035,7 +5185,61 @@
     }
   });
 
+  let filtroCola = "todas";
+  let busquedaCola = "";
   let refrescandoEstado = false;
+  function filtrarListaCola(lista) {
+    const q = busquedaCola.trim().toLowerCase();
+    return lista.filter(x => {
+      if (filtroCola === "activas" && !["descargando", "esperando", "uniendo", "en cola", "pausada"].includes(x.estado)) return false;
+      if (filtroCola === "errores" && x.estado !== "error") return false;
+      if (filtroCola === "completadas" && x.estado !== "completa") return false;
+      if (q) {
+        const hay = ((x.nombre || "") + " " + (x.url || "") + " " + (x.servidor || "") + " " + (x.error || "")).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+  function pintarCola(lista) {
+    const visibles = filtrarListaCola(lista);
+    if (!lista.length) {
+      LISTA.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-illustration">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+          </div>
+          <div class="empty-title">${t("empty.title")}</div>
+          <div class="empty-desc">${t("empty.desc")}</div>
+        </div>
+      `;
+      return;
+    }
+    if (!visibles.length) {
+      LISTA.innerHTML = `<div class="empty-state" style="padding:26px 16px;"><div class="empty-title">Sin coincidencias</div><div class="empty-desc">Ninguna descarga coincide con el filtro o búsqueda actual.</div></div>`;
+      return;
+    }
+    LISTA.querySelectorAll(".empty-state").forEach(el => el.remove());
+    const idsVisibles = new Set(visibles.map(v => v.id));
+    LISTA.querySelectorAll(".download-card").forEach(card => {
+      if (!idsVisibles.has(card.dataset.id)) { card.remove(); return; }
+      const item = visibles.find(v => v.id === card.dataset.id);
+      const nuevaEst = firmaEstructuraTarjeta(item);
+      if (card.dataset.firmaEst !== nuevaEst) {
+        card.replaceWith(tarjeta(item));
+      } else if (card.dataset.firma !== firmaTarjeta(item)) {
+        actualizarProgresoTarjeta(card, item);
+      }
+    });
+    const actuales = new Set([...LISTA.children].map(c => c.dataset.id));
+    visibles.forEach(item => {
+      if (!actuales.has(item.id)) LISTA.appendChild(tarjeta(item));
+    });
+  }
   async function refrescar() {
     if (refrescandoEstado) return;
     refrescandoEstado = true;
@@ -5048,63 +5252,33 @@
       ocultarServidorCaido();
       $("#count-descargas").textContent = lista.length;
       window._ultimasDescargas = lista;
+      const activasN = lista.filter(x => x.estado === "descargando" || x.estado === "uniendo").length;
+      const velTotal = lista.reduce((acc, x) => acc + (x.estado === "descargando" ? (Number(x.velocidad) || 0) : 0), 0);
+      const sumEl = $("#queue-live-summary");
+      if (sumEl) {
+        sumEl.textContent = activasN ? `· ${activasN} activa${activasN === 1 ? "" : "s"} · ${fmtVel(velTotal)}` : "";
+      }
+      const toolbar = $("#queue-toolbar");
+      if (toolbar) toolbar.style.display = lista.length ? "flex" : "none";
       const batchBar = $("#queue-batch-actions");
       if (batchBar) {
         batchBar.style.display = lista.length ? "flex" : "none";
         const hayActivas = lista.some(x => x.estado === "descargando" || x.estado === "esperando");
         const hayPausadas = lista.some(x => x.estado === "pausada");
+        const hayErrores = lista.some(x => x.estado === "error");
         const hayComp = lista.some(x => x.estado === "completa");
         const bP = $("#btn-cola-pausar-todo");
         const bR = $("#btn-cola-reanudar-todo");
+        const bRF = $("#btn-cola-reintentar-fallidas");
+        const bLE = $("#btn-cola-limpiar-errores");
         const bL = $("#btn-cola-limpiar-completadas");
         if (bP) bP.style.display = hayActivas ? "inline-flex" : "none";
         if (bR) bR.style.display = hayPausadas ? "inline-flex" : "none";
+        if (bRF) bRF.style.display = hayErrores ? "inline-flex" : "none";
+        if (bLE) bLE.style.display = hayErrores ? "inline-flex" : "none";
         if (bL) bL.style.display = hayComp ? "inline-flex" : "none";
       }
-
-      if (!lista.length) {
-        LISTA.innerHTML = `
-          <div class="empty-state">
-            <div class="empty-illustration">
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
-            </div>
-            <div class="empty-title">${t("empty.title")}</div>
-            <div class="empty-desc">${t("empty.desc")}</div>
-          </div>
-        `;
-        return;
-      }
-
-      // quitar el placeholder "Aún no hay descargas activas" que quedó del
-      // HTML inicial (o de un refresco anterior): solo debe verse con la
-      // lista totalmente vacía, nunca encima de las tarjetas
-      LISTA.querySelectorAll(".empty-state").forEach(el => el.remove());
-
-      // Actualizar existentes SIN destruir el DOM cuando solo avanzan bytes/velocidad:
-      // solo reconstruye la tarjeta si cambió su estructura/estado (firmaEst).
-      LISTA.querySelectorAll(".download-card").forEach(card => {
-        const t = lista.find(item => item.id === card.dataset.id);
-        if (t) {
-          const nuevaEst = firmaEstructuraTarjeta(t);
-          if (card.dataset.firmaEst !== nuevaEst) {
-            card.replaceWith(tarjeta(t));
-          } else if (card.dataset.firma !== firmaTarjeta(t)) {
-            actualizarProgresoTarjeta(card, t);
-          }
-        } else {
-          card.remove();
-        }
-      });
-
-      // Añadir nuevos
-      const actuales = new Set([...LISTA.children].map(c => c.dataset.id));
-      lista.forEach(t => {
-        if (!actuales.has(t.id)) LISTA.appendChild(tarjeta(t));
-      });
+      pintarCola(lista);
     } catch (e) {
       // servidor caído: avisarlo (antes se congelaba en silencio y parecía
       // que la app "se bugeaba": pausar/eliminar/descargar no hacían nada)
@@ -5422,7 +5596,7 @@
         renderizarPanelEnlaces();
       }
     } catch (e) {
-      alert(t("verif.error"));
+      mostrarToast(t("verif.error"), true);
     } finally {
       if (btn) btn.disabled = false;
       if (txt) txt.textContent = t("verif.verificar");
@@ -5885,18 +6059,19 @@
     if (!el) {
       el = document.createElement("div");
       el.id = "md-toast";
-      el.style.cssText = "position:fixed;right:24px;bottom:24px;z-index:9999;max-width:380px;padding:12px 16px;border-radius:12px;font-size:13px;font-weight:600;color:#f8fafc;background:#0f172a;border:1px solid rgba(59,130,246,.45);box-shadow:0 12px 30px rgba(0,0,0,.35);pointer-events:none;opacity:0;transform:translateY(8px);transition:opacity .18s ease,transform .18s ease;";
+      el.className = "md-toast";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      el.onclick = () => el.classList.remove("visible");
       document.body.appendChild(el);
     }
-    el.style.borderColor = esError ? "rgba(239,68,68,.6)" : "rgba(34,197,94,.55)";
+    el.classList.toggle("error", !!esError);
     el.textContent = msg;
-    el.style.opacity = "1";
-    el.style.transform = "translateY(0)";
+    el.classList.add("visible");
     if (_toastTimer) clearTimeout(_toastTimer);
     _toastTimer = setTimeout(() => {
-      el.style.opacity = "0";
-      el.style.transform = "translateY(8px)";
-    }, 3200);
+      el.classList.remove("visible");
+    }, esError ? 5200 : 3200);
   }
 
   function irAColaSiFuera() {
@@ -5919,7 +6094,7 @@
     const urls = g.enlaces
       .map(e => (typeof e === 'string') ? e : e.url)
       .filter(u => u && enlaceMarcado(u));
-    if (!urls.length) { alert(t("enlaces.sin_marcados")); return; }
+    if (!urls.length) { mostrarToast(t("enlaces.sin_marcados"), true); return; }
     if (encolando.has("lote:" + grupoIdx)) return; // ya se está encolando
     encolando.add("lote:" + grupoIdx);
 
@@ -5950,12 +6125,10 @@
       } else {
         const msg = d.error || t("error.desconocido");
         mostrarToast(t("error.encolar", { msg }), true);
-        alert(t("error.encolar", { msg }));
       }
     } catch (e) {
       const msg = (e && e.message) ? e.message : t("error.desconocido");
       mostrarToast(t("error.encolar", { msg }), true);
-      alert(t("error.encolar", { msg }));
     } finally {
       encolando.delete("lote:" + grupoIdx);
       if (btn) {
@@ -6088,7 +6261,6 @@
       if (!r.ok) {
         const msg = d.error || t("error.desconocido");
         mostrarToast(t("error.generico", { msg }), true);
-        alert(t("error.generico", { msg }));
       } else {
         refrescar();
         mostrarToast("Enlace agregado a la cola de descargas", false);
@@ -6097,7 +6269,6 @@
     } catch (e) {
       const msg = (e && e.message) ? e.message : t("error.desconocido");
       mostrarToast(t("error.generico", { msg }), true);
-      alert(t("error.generico", { msg }));
     } finally {
       encolando.delete("url:" + url);
     }
@@ -6198,10 +6369,10 @@
         body: "{}"
       });
       const d = await r.json();
-      if (!r.ok) { alert(t("error.generico", { msg: d.error || "" })); return; }
+      if (!r.ok) { mostrarToast(t("error.generico", { msg: d.error || "" }), true); return; }
       pintarCatalogo(d);
     } catch (e) {
-      alert(t("error.generico", { msg: (e && e.message) || "" }));
+      mostrarToast(t("error.generico", { msg: (e && e.message) || "" }), true);
     }
   }
 
@@ -6220,11 +6391,11 @@
         body: "{}"
       });
       const d = await r.json();
-      if (!r.ok) { alert(t("error.generico", { msg: d.error || "" })); return; }
+      if (!r.ok) { mostrarToast(t("error.generico", { msg: d.error || "" }), true); return; }
       pintarCatalogo(d);
-      if (d.rescatados > 0) alert(t("catalogo.rescatados.msg", { n: d.rescatados }));
+      if (d.rescatados > 0) mostrarToast(t("catalogo.rescatados.msg", { n: d.rescatados }), false);
     } catch (e) {
-      alert(t("error.generico", { msg: (e && e.message) || "" }));
+      mostrarToast(t("error.generico", { msg: (e && e.message) || "" }), true);
     }
   }
   window.rescatarDescartados = rescatarDescartados;   // onclick inline
@@ -6240,10 +6411,10 @@
         body: JSON.stringify({ carpeta })
       });
       const d = await r.json();
-      if (!r.ok) { alert(t("error.generico", { msg: d.error || "" })); return; }
+      if (!r.ok) { mostrarToast(t("error.generico", { msg: d.error || "" }), true); return; }
       inp.value = d.carpeta || carpeta;
     } catch (e) {
-      alert(t("error.generico", { msg: (e && e.message) || "" }));
+      mostrarToast(t("error.generico", { msg: (e && e.message) || "" }), true);
     }
   };
 
@@ -6300,7 +6471,7 @@
           })
         });
         const d = await r.json();
-        if (!r.ok) alert(t("error.generico", { msg: d.error || t("error.desconocido") }));
+        if (!r.ok) mostrarToast(t("error.generico", { msg: d.error || t("error.desconocido") }), true);
       } else {
         const r = await fetch("/api/lote", {
           method: "POST",
@@ -6313,7 +6484,7 @@
           })
         });
         const d = await r.json();
-        if (!r.ok) alert(t("error.generico", { msg: d.error || t("error.desconocido") }));
+        if (!r.ok) mostrarToast(t("error.generico", { msg: d.error || t("error.desconocido") }), true);
       }
       $("#url").value = "";
       urlActual = "";
@@ -6562,7 +6733,9 @@
 
   function seleccionarTabConfig(tab) {
     document.querySelectorAll(".config-tab").forEach(b => {
-      b.classList.toggle("active", b.dataset.configTab === tab);
+      const activo = b.dataset.configTab === tab;
+      b.classList.toggle("active", activo);
+      b.setAttribute("aria-selected", activo ? "true" : "false");
     });
     document.querySelectorAll(".config-pane").forEach(p => {
       p.classList.toggle("active", p.dataset.configPane === tab);
@@ -6571,6 +6744,42 @@
   document.querySelectorAll(".config-tab").forEach(b => {
     b.onclick = () => seleccionarTabConfig(b.dataset.configTab);
   });
+  document.querySelectorAll(".queue-filter-btn").forEach(b => {
+    b.onclick = () => {
+      filtroCola = b.dataset.qfilter || "todas";
+      document.querySelectorAll(".queue-filter-btn").forEach(x => x.classList.toggle("active", x === b));
+      pintarCola(window._ultimasDescargas || []);
+    };
+  });
+  const inpQueueSearch = $("#queue-search");
+  if (inpQueueSearch) {
+    inpQueueSearch.oninput = () => {
+      busquedaCola = inpQueueSearch.value || "";
+      pintarCola(window._ultimasDescargas || []);
+    };
+  }
+  const btnColaReintentarFallidas = $("#btn-cola-reintentar-fallidas");
+  if (btnColaReintentarFallidas) {
+    btnColaReintentarFallidas.onclick = async () => {
+      const fallidas = (window._ultimasDescargas || []).filter(x => x.estado === "error");
+      await Promise.all(fallidas.map(x => fetch("/api/reintentar", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: x.id })
+      }).catch(() => {})));
+      mostrarToast(`Reintentando ${fallidas.length} descarga${fallidas.length === 1 ? "" : "s"}`, false);
+      refrescar();
+    };
+  }
+  const btnColaLimpiarErrores = $("#btn-cola-limpiar-errores");
+  if (btnColaLimpiarErrores) {
+    btnColaLimpiarErrores.onclick = async () => {
+      const errores = (window._ultimasDescargas || []).filter(x => x.estado === "error");
+      await Promise.all(errores.map(x => fetch("/api/borrar", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: x.id })
+      }).catch(() => {})));
+      mostrarToast(`${errores.length} error${errores.length === 1 ? "" : "es"} quitado${errores.length === 1 ? "" : "s"}`, false);
+      refrescar();
+    };
+  }
 
   // Acciones en lote de la cola de descargas
   const btnColaPausar = $("#btn-cola-pausar-todo");
@@ -7186,7 +7395,7 @@
     langSel.onchange = () => aplicarIdioma(langSel.value);
   }
 
-  // Load Supported Hosters List
+  // Load Supported Hosters List (keeps video/social platforms visible too)
   async function cargarHosters() {
     try {
       const r = await fetch("/api/hosters");
@@ -7194,7 +7403,14 @@
       const lista = d.hosters || [];
       if (lista.length) {
         const container = $("#hosters-list");
-        container.innerHTML = lista.map(h => `<span class="host-badge-item">${escapeHtml(h.nombre)}</span>`).join("");
+        const base = ["YouTube (4K/1080p/MP3)", "TikTok", "Instagram", "Twitch", "ZonaLeros"];
+        const nombres = [...base];
+        lista.forEach(h => {
+          if (h && h.nombre && !nombres.some(x => x.toLowerCase().includes(h.nombre.toLowerCase()))) {
+            nombres.push(h.nombre);
+          }
+        });
+        container.innerHTML = nombres.map(n => `<span class="host-badge-item">${escapeHtml(n)}</span>`).join("");
       }
     } catch (e) {}
   }
@@ -7581,14 +7797,14 @@
       if (!texto) { aviso.style.display = "none"; return; }
       aviso.textContent = texto;
       aviso.style.display = "block";
-      aviso.style.color = esError ? "#f87171" : "var(--text-secondary)";
-      aviso.style.borderColor = esError ? "rgba(248,113,113,0.45)" : "var(--border)";
+      aviso.style.color = esError ? "var(--danger)" : "var(--text-secondary)";
+      aviso.style.borderColor = esError ? "var(--danger-border)" : "var(--border-medium)";
     }
 
     function mostrarFeedbackDl(texto, esError) {
       if (feedbackTimer) clearTimeout(feedbackTimer);
       dlFeedback.textContent = texto;
-      dlFeedback.style.color = esError ? "#f87171" : "#22c55e";
+      dlFeedback.classList.toggle("error", !!esError);
       dlFeedback.style.display = "inline";
       feedbackTimer = setTimeout(() => { dlFeedback.style.display = "none"; }, 3500);
     }
@@ -7683,13 +7899,13 @@
         });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) {
-          mostrarFeedbackDl("✕ " + (d.error || "No se pudo encolar"), true);
+          mostrarFeedbackDl(d.error || "No se pudo encolar", true);
           return;
         }
-        mostrarFeedbackDl("✓ En cola (" + (etiqueta || "Mejor") + ")", false);
+        mostrarFeedbackDl("En cola (" + (etiqueta || "Mejor") + ")", false);
         refrescar();
       } catch (e) {
-        mostrarFeedbackDl("✕ Error de conexión", true);
+        mostrarFeedbackDl("Error de conexión", true);
       }
     }
 

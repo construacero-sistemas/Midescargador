@@ -10,8 +10,8 @@
     --border: rgba(255, 255, 255, 0.08);
     --border-strong: rgba(255, 255, 255, 0.14);
     --text-primary: #f8fafc;
-    --text-secondary: #93a4bd;
-    --text-muted: #64748b;
+    --text-secondary: #9fb0c9;
+    --text-muted: #8b9bb4;
     --primary: #3b82f6;
     --primary-gradient: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
     --success: #10b981;
@@ -19,6 +19,25 @@
     --danger: #ef4444;
     --warn: #f59e0b;
     --radius: 11px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg-base: #f1f5f9;
+      --bg-surface: #ffffff;
+      --bg-surface-2: #f8fafc;
+      --border: rgba(15, 23, 42, 0.10);
+      --border-strong: rgba(15, 23, 42, 0.18);
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #556275;
+      --success: #047857;
+      --success-dim: rgba(5, 150, 105, 0.12);
+      --danger: #b91c1c;
+    }
+    .status-box.err { color: #b91c1c; }
+    .sesion.activa { color: #047857; }
+    .sesion.vencida { color: #92400e; }
+    .badge { color: #1d4ed8; }
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   [hidden] { display: none !important; }
@@ -232,16 +251,41 @@
     color: var(--text-secondary);
     margin-bottom: 6px;
   }
+  .select-wrap {
+    position: relative;
+  }
+  .select-wrap svg {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    color: var(--text-muted);
+  }
   .modo-captura select {
     width: 100%;
+    appearance: none;
+    -webkit-appearance: none;
     background: var(--bg-base);
     color: var(--text-primary);
     border: 1px solid var(--border-strong);
     border-radius: 9px;
-    padding: 7px 9px;
+    padding: 8px 30px 8px 10px;
     font: 600 11.5px "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
     cursor: pointer;
   }
+  .btn-retry-inline {
+    margin-left: auto;
+    border: 1px solid currentColor;
+    background: transparent;
+    color: inherit;
+    border-radius: 7px;
+    padding: 3px 8px;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-retry-inline:hover { opacity: 0.85; }
   .modo-captura select:focus-visible {
     outline: 2px solid rgba(96, 165, 250, 0.8);
     outline-offset: 1px;
@@ -288,16 +332,20 @@
 
   <div class="modo-captura">
     <label for="modo-captura">Al hacer clic en un enlace de descarga</label>
-    <select id="modo-captura">
-      <option value="auto">Enviar solo a MiDescargador</option>
-      <option value="preguntar">Preguntar: MiDescargador o navegador</option>
-    </select>
+    <div class="select-wrap">
+      <select id="modo-captura">
+        <option value="auto">Enviar solo a MiDescargador</option>
+        <option value="preguntar">Preguntar: MiDescargador o navegador</option>
+      </select>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+    </div>
     <div class="nota">En el modo “Preguntar”, el clic abre un selector para elegir quién descarga. ALT+clic siempre descarga con el navegador.</div>
   </div>
 
   <div class="status-box busy" id="status-box" role="status">
     <span class="dot" id="status-dot"></span>
     <span id="status-text">Conectando…</span>
+    <button type="button" class="btn-retry-inline" id="btn-reintentar-srv" hidden>Reintentar</button>
   </div>
 
   <div class="stats" id="stats" hidden>
@@ -320,7 +368,7 @@
     </svg>
   </a>
 
-  <button class="btn btn-folder" id="btn-carpeta">
+  <button type="button" class="btn btn-folder" id="btn-carpeta">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
     </svg>
@@ -328,11 +376,16 @@
   </button>
 
   <div class="sesion" id="sesion-box" hidden>
-    <span class="key">🔑</span>
+    <span class="key" aria-hidden="true">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 2l-2 2m-1-1l-3 3m5 0l-3-3m-3 3l-2 2M3 21l6-6m0 0l4-4m-4 4l-4 4"></path>
+        <circle cx="7.5" cy="7.5" r="4.5"></circle>
+      </svg>
+    </span>
     <span id="sesion-text">Sesión de YouTube…</span>
   </div>
 
-  <button class="btn btn-export" id="btn-exportar">
+  <button type="button" class="btn btn-export" id="btn-exportar">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M12 3v12"></path>
       <path d="M7 10l5 5 5-5"></path>
@@ -342,14 +395,14 @@
   </button>
   <p class="export-note">Exporta la sesión de YouTube del perfil donde corre esta extensión al servidor, sin volver a iniciar sesión. Instalala en el perfil donde ya estás logueado en YouTube.</p>
 
-  <button class="btn btn-reload" id="btn-recargar">
+  <button type="button" class="btn btn-reload" id="btn-recargar">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M23 4v6h-6"></path>
       <path d="M1 20v-6h6"></path>
       <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"></path>
       <path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
     </svg>
-    <span id="btn-reload-text">Recargar extensión</span>
+    <span id="btn-reload-text">Abrir extensiones</span>
   </button>
 
   <script src="token.js"></script>

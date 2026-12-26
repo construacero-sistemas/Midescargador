@@ -73,8 +73,10 @@ def limpiar_chrome_huerfanos():
             if not nombre.startswith("midesc-chrome-copia-"):
                 continue
             ruta = os.path.join(temp, nombre)
+            if _PERFIL_ACTIVO and os.path.normcase(ruta) == os.path.normcase(_PERFIL_ACTIVO):
+                continue
             try:
-                if ahora - os.path.getmtime(ruta) > 86400:
+                if ahora - os.path.getmtime(ruta) > 1800:
                     shutil.rmtree(ruta, ignore_errors=True)
             except OSError:
                 pass
@@ -342,10 +344,15 @@ def _finalizar():
         except Exception:
             pass
         if _MODO_ACTIVO == "copia":
-            try:
-                shutil.rmtree(perfil, ignore_errors=True)
-            except Exception:
-                pass
+            for _ in range(3):
+                if not os.path.exists(perfil):
+                    break
+                try:
+                    shutil.rmtree(perfil, ignore_errors=True)
+                except Exception:
+                    pass
+                if os.path.exists(perfil):
+                    time.sleep(0.4)
         elif _MODO_ACTIVO == "junction":
             _restaurar_cookies_si_danadas()
     _PID_ACTIVO = None

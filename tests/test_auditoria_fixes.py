@@ -220,6 +220,17 @@ class TestServidorFixes(unittest.TestCase):
             "DESCARGA", [{"url": "https://1fichier.com/?abc"}]), "1Fichier")
         self.assertEqual(zonaleros_copia._hoster_para_boton("ONEDRIVE", []), "OneDrive")
 
+    def test_nombre_corto_url_no_expone_error_en_titulo(self):
+        self.assertEqual(
+            servidor._nombre_corto_url(
+                "https://www.mediafire.com/file/abc123/PTRLSNGRNTO7720_ZL.part1.rar/file"),
+            "PTRLSNGRNTO7720_ZL.part1.rar")
+        self.assertEqual(
+            servidor._nombre_corto_url("https://mega.nz/file/abc"),
+            "abc")
+        import zonaleros_copia
+        self.assertIn("1800", inspect.getsource(zonaleros_copia.limpiar_chrome_huerfanos))
+
 
 if __name__ == "__main__":
     unittest.main()

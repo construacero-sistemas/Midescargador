@@ -227,33 +227,53 @@ function crearTray() {
 function actualizarMenuTray() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate(menuBaseTray()));
-  // estado del catálogo: cuando llega (en background), reconstruye el menú
-  // con el indicador y el acceso rápido a Pausar/Reanudar
-  estadoCatalogo().then(est => {
-    if (!tray || !est) return;
+  // estado de la cola + catálogo en paralelo (no bloquea el tray)
+  Promise.all([estadoCola(), estadoCatalogo()]).then(([cola, est]) => {
+    if (!tray) return;
     const items = [];
-    const activo = est.estado === "enumerando" || est.estado === "procesando";
+    if (Array.isArray(cola) && cola.length) {
+      const activas = cola.filter(x => x.estado === "descargando" || x.estado === "esperando").length;
+      const errores = cola.filter(x => x.estado === "error").length;
+      const partes = [activas + " activa" + (activas === 1 ? "" : "s")];
+      if (errores) partes.push(errores + " error" + (errores === 1 ? "" : "es"));
+      items.push({ label: "Cola: " + cola.length + " (" + partes.join(", ") + ")", enabled: false });
+    }
+    const activo = est && (est.estado === "enumerando" || est.estado === "procesando");
     if (activo) {
       items.push({ label: "Catálogo: procesando… (" + (est.pendientes || 0) + " pendientes)", enabled: false });
       items.push({
         label: "Pausar catálogo",
         click: async () => { await accionCatalogo("/api/catalogo/pausar"); actualizarMenuTray(); }
       });
-    } else if (est.estado === "pausado" && (est.pendientes || 0) > 0) {
+    } else if (est && est.estado === "pausado" && (est.pendientes || 0) > 0) {
       items.push({ label: "Catálogo: en pausa (" + est.pendientes + " pendientes)", enabled: false });
       items.push({
         label: "Reanudar catálogo",
         click: async () => { await accionCatalogo("/api/catalogo/iniciar"); actualizarMenuTray(); }
       });
-    } else if (est.estado === "terminado") {
+    } else if (est && est.estado === "terminado") {
       items.push({ label: "Catálogo: terminado", enabled: false });
     }
     if (items.length) items.push({ type: "separator" });
     tray.setContextMenu(Menu.buildFromTemplate(items.concat(menuBaseTray())));
     tray.setToolTip(activo
       ? "MiDescargador — catálogo procesando (" + (est.pendientes || 0) + " pendientes)"
-      : "MiDescargador");
+      : (Array.isArray(cola) && cola.some(x => x.estado === "descargando")
+        ? "MiDescargador — descargando (" + cola.filter(x => x.estado === "descargando").length + ")"
+        : "MiDescargador"));
   });
+}
+
+async function estadoCola() {
+  const tok = await tokenBackend();
+  if (!tok) return null;
+  try {
+    const r = await netElectron.fetch("http://127.0.0.1:" + PUERTO + "/api/estado", {
+      headers: { "X-MiDescargador-Token": tok }
+    });
+    if (r.status === 401) { tokenAPI = null; return null; }
+    return await r.json();
+  } catch (e) { return null; }
 }
 
 // ---- catálogo desde la bandeja: token + estado + pausa/reanudación ----
@@ -612,7 +632,7 @@ function configurarAutoUpdate() {
   setTimeout(() => autoUpdater.checkForUpdates().catch(() => {}), 10000);
   setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 4 * 60 * 60 * 1000);
 
-  // menú para forzar la comprobación (Alt muestra la barra)
+  // menú para forzar la comprobación y acceso rápido a diagnóstico (Alt muestra la barra)
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     {
       label: "MiDescargador",
@@ -623,6 +643,13 @@ function configurarAutoUpdate() {
       ],
     },
     { role: "editMenu" },
+    {
+      label: "Diagnóstico",
+      submenu: [
+        { role: "toggleDevTools", label: "Consola de desarrollo" },
+        { label: "Abrir carpeta de logs", click: () => shell.openPath(dirDatosApp()).catch(() => {}) },
+      ],
+    },
   ]));
 }
 
