@@ -1322,9 +1322,26 @@
       white-space: nowrap;
       cursor: default;
     }
-    .link-verif.link-ok { background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
-    .link-verif.link-bad { background: rgba(239, 68, 68, 0.14); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.35); }
-    .link-verif.link-warn { background: rgba(245, 158, 11, 0.14); color: var(--chip-amarillo-text); border: 1px solid rgba(245, 158, 11, 0.35); }
+    .link-verif.link-ok { background: var(--success-bg); color: var(--success); border: 1px solid var(--success-border); }
+    .link-verif.link-bad { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); }
+    .link-verif.link-warn { background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning-border); }
+    .verif-summary-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      margin: 0 0 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+    .verif-summary-bar strong.ok { color: var(--success); }
+    .verif-summary-bar strong.bad { color: var(--danger); }
+    .verif-summary-bar strong.warn { color: var(--warning); }
 
     .part-chip-actions {
       display: flex;
@@ -4916,7 +4933,7 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>
           </svg>
-          <span>${escapeHtml(dato.error)}</span>
+          <span>${escapeHtml(dato.error)}${/403|forbidden|bloqueó/i.test(dato.error) ? " · Posible enlace caído o bloqueado" : /404|410|451|not found|eliminad|no disponible/i.test(dato.error) ? " · Enlace caído" : ""}</span>
         </div>
       ` : ""}
 
@@ -5558,32 +5575,68 @@
 
   // estados de verificación de enlaces: url -> 'activo' | 'caido' | 'navegador' | 'error'
   let estadosEnlaces = {};
+  let detallesEnlaces = {};
+  let verificandoEnlaces = false;
+  let claveAutoVerificada = "";
 
   function badgeEstado(url) {
     const e = estadosEnlaces[url];
     if (!e) return "";
-    if (e === "activo") return `<span class="link-verif link-ok" title="${t("verif.activo.title")}">${t("verif.activo")}</span>`;
-    if (e === "caido") return `<span class="link-verif link-bad" title="${t("verif.caido.title")}">${t("verif.caido")}</span>`;
-    if (e === "navegador") return `<span class="link-verif link-warn" title="${t("verif.navegador.title")}">${t("verif.navegador")}</span>`;
-    return `<span class="link-verif link-warn" title="${t("verif.no.title")}">${t("verif.no")}</span>`;
+    const motivo = (detallesEnlaces[url] && detallesEnlaces[url].motivo) ? (" · " + escapeHtml(detallesEnlaces[url].motivo)) : "";
+    if (e === "activo") return `<span class="link-verif link-ok" title="${t("verif.activo.title")}${motivo}">${t("verif.activo")}</span>`;
+    if (e === "caido") return `<span class="link-verif link-bad" title="${t("verif.caido.title")}${motivo}">${t("verif.caido")}</span>`;
+    if (e === "navegador") return `<span class="link-verif link-warn" title="${t("verif.navegador.title")}${motivo}">${t("verif.navegador")}</span>`;
+    return `<span class="link-verif link-warn" title="${t("verif.no.title")}${motivo}">${t("verif.no")}</span>`;
   }
 
-  async function verificarEnlaces() {
-    if (!datosEnlacesActuales) return;
-    const urls = [];
-    const vistos = new Set();
-    (datosEnlacesActuales.servidores || []).forEach(s => {
-      (s.enlaces || []).forEach(e => {
-        const u = (typeof e === "string") ? e : e.url;
-        if (u && !vistos.has(u)) { vistos.add(u); urls.push(u); }
+  function _aplicarVerificacion(d, autoDesmarcar) {
+    if (!d || !d.resultados) return;
+    const previos = Object.assign({}, estadosEnlaces);
+    estadosEnlaces = Object.assign({}, estadosEnlaces, d.resultados);
+    if (d.detalles) detallesEnlaces = Object.assign({}, detallesEnlaces, d.detalles);
+    if (autoDesmarcar) {
+      Object.entries(d.resultados).forEach(([u, est]) => {
+        if (est === "caido" && previos[u] !== "caido") {
+          enlacesDesmarcados.add(u);
+        }
       });
+    }
+  }
+
+  function _resumenVerificacionActual() {
+    const urls = [...new Set(_urlsDeDatos(datosEnlacesActuales))];
+    let activos = 0, caidos = 0, navegador = 0, sinCheck = 0;
+    urls.forEach(u => {
+      const e = estadosEnlaces[u];
+      if (e === "activo") activos++;
+      else if (e === "caido") caidos++;
+      else if (e === "navegador") navegador++;
+      else if (!e) sinCheck++;
     });
+    return { total: urls.length, activos, caidos, navegador, sinCheck, revisados: activos + caidos + navegador };
+  }
+
+  function marcarSoloActivos() {
+    const urls = _urlsDeDatos(datosEnlacesActuales);
+    urls.forEach(u => {
+      if (estadosEnlaces[u] === "caido") enlacesDesmarcados.add(u);
+      else if (estadosEnlaces[u] === "activo") enlacesDesmarcados.delete(u);
+    });
+    renderizarPanelEnlaces();
+  }
+
+  async function verificarEnlaces(opciones) {
+    if (!datosEnlacesActuales || verificandoEnlaces) return;
+    const silencioso = !!(opciones && opciones.silencioso);
+    const urls = [...new Set(_urlsDeDatos(datosEnlacesActuales))];
     if (!urls.length) return;
 
+    verificandoEnlaces = true;
     const btn = $("#btn-verificar-enlaces");
     const txt = $("#txt-verificar-enlaces");
     if (btn) btn.disabled = true;
     if (txt) txt.textContent = t("verif.verificando");
+    if (silencioso) renderizarPanelEnlaces();
     try {
       const r = await fetch("/api/verificar-enlaces", {
         method: "POST",
@@ -5592,14 +5645,21 @@
       });
       const d = await r.json();
       if (d.resultados) {
-        estadosEnlaces = d.resultados;
-        renderizarPanelEnlaces();
+        _aplicarVerificacion(d, true);
+        const res = _resumenVerificacionActual();
+        if (res.caidos > 0 || !silencioso) {
+          mostrarToast(`Verificación: ${res.activos} activo${res.activos === 1 ? "" : "s"}, ${res.caidos} caído${res.caidos === 1 ? "" : "s"}`, res.caidos > 0);
+        }
       }
     } catch (e) {
-      mostrarToast(t("verif.error"), true);
+      if (!silencioso) mostrarToast(t("verif.error"), true);
     } finally {
-      if (btn) btn.disabled = false;
-      if (txt) txt.textContent = t("verif.verificar");
+      verificandoEnlaces = false;
+      renderizarPanelEnlaces();
+      const b2 = $("#btn-verificar-enlaces");
+      const t2 = $("#txt-verificar-enlaces");
+      if (b2) b2.disabled = false;
+      if (t2) t2.textContent = t("verif.verificar");
     }
   }
 
@@ -5633,10 +5693,27 @@
     if (autoEncoladosActuales > 0) refrescar();
     // un resultado fusionado (reintento) conserva lo que el usuario ya
     // había desmarcado del resultado anterior
-    if (!vivo && !conservarSel) enlacesDesmarcados = new Set();
+    if (!vivo && !conservarSel) {
+      enlacesDesmarcados = new Set();
+      estadosEnlaces = {};
+      detallesEnlaces = {};
+      claveAutoVerificada = "";
+    }
+    if (d && d.verificacion && d.verificacion.resultados) {
+      _aplicarVerificacion(d.verificacion, true);
+    }
     urlEnlacesOrigen = $("#url").value.trim() || "";
     extrayendoVivo = !!vivo;
     renderizarPanelEnlaces();
+    if (!vivo && !conservarSel && d && Array.isArray(d.servidores)) {
+      const urls = [...new Set(_urlsDeDatos(d))];
+      const clave = urls.join("|");
+      const faltaAlguno = urls.some(u => !estadosEnlaces[u]);
+      if (urls.length && faltaAlguno && clave !== claveAutoVerificada && urls.length <= 40) {
+        claveAutoVerificada = clave;
+        setTimeout(() => verificarEnlaces({ silencioso: true }), 150);
+      }
+    }
   }
 
   function origenDeEnlaces() {
@@ -5825,6 +5902,19 @@
       </div>
 
       <!-- Quick Server Filter Tabs (una pestaña por hoster) -->
+      ${(() => {
+        const rv = _resumenVerificacionActual();
+        if (verificandoEnlaces) {
+          return `<div class="verif-summary-bar"><span>Verificando si los enlaces siguen activos…</span></div>`;
+        }
+        if (rv.revisados > 0) {
+          return `<div class="verif-summary-bar">
+            <span>Estado: <strong class="ok">${rv.activos} activo${rv.activos === 1 ? "" : "s"}</strong>${rv.caidos ? ` · <strong class="bad">${rv.caidos} caído${rv.caidos === 1 ? "" : "s"}</strong> (desmarcados)` : ""}${rv.navegador ? ` · <strong class="warn">${rv.navegador} requieren navegador</strong>` : ""}</span>
+            ${rv.caidos ? `<button type="button" class="btn btn-ghost btn-sm" onclick="marcarSoloActivos()">Marcar solo activos</button>` : ""}
+          </div>`;
+        }
+        return "";
+      })()}
       <div class="server-tabs-bar">
         <button class="server-tab-btn ${servidorFiltroActivo === 'todos' ? 'active' : ''}" onclick="filtrarServidor('todos')">
           <span>${t("enlaces.todos")}</span>

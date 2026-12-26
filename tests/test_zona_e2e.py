@@ -160,6 +160,8 @@ class _BaseApi(unittest.TestCase):
         self._parchar(servidor, "_enlaces_extraer", fake_extraer)
         # evitar red real al encolar URLs ficticias de mediafire/mega/rootz
         self._parchar(servidor.hosters, "resolver", lambda u: None)
+        self._parchar(servidor, "_verificar_enlaces_detalle",
+                      lambda urls: {u: {"estado": "activo", "motivo": ""} for u in urls})
         self._parchar(servidor, "_es_mega", lambda u: False)
         self._parchar(servidor, "_usar_ytdlp", lambda u: False)
         self._parchar(servidor.motor.Descarga, "iniciar", lambda self_d: self_d)

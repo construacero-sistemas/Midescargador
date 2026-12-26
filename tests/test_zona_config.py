@@ -192,12 +192,16 @@ class TestAutoEncolarZona(unittest.TestCase):
             self.encolados.append((list(urls), origen))
             return len(urls)
         self._orig = servidor._encolar_lote
+        self._orig_verif = servidor._verificar_enlaces_detalle
         servidor._encolar_lote = fake
+        servidor._verificar_enlaces_detalle = (
+            lambda urls: {u: {"estado": "activo", "motivo": ""} for u in urls})
         self._resultado = resultado
         return fake
 
     def tearDownMock(self):
         servidor._encolar_lote = self._orig
+        servidor._verificar_enlaces_detalle = self._orig_verif
 
     def test_activa_encola_mejor_por_episodio(self):
         servidor.ZONA_AUTO = True

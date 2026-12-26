@@ -150,13 +150,27 @@ def _es_reintentable(error):
     Los errores permanentes (404, formato inexistente, sesión vencida…) NO
     se reintentan: reintentar solo repetiría el mismo fallo."""
     e = (error or "").lower()
-    # 404/410 y avisos explícitos de recurso inexistente = permanente
-    if any(p in e for p in ("404", "410", "not found", "no existe",
+    # 404/410/451 y avisos explícitos de recurso inexistente = permanente
+    if any(p in e for p in ("404", "410", "451", "not found", "no existe",
+                            "invalid or deleted", "set to private",
                             "requested format is not available",
                             "no longer valid", "expir", "sesión vencida",
-                            "no se encontró", "no encontrado")):
+                            "no se encontró", "no encontrado",
+                            "something appears to be missing")):
         return False
     return True
+
+
+def _max_reintentos_error(error):
+    """Tope de reintentos según el tipo de fallo: 0 si es permanente, 1 si es
+    HTTP 403 (suele ser enlace bloqueado/caído, no corte de red) y
+    REINTENTOS_MAX para fallos transitorios."""
+    if not _es_reintentable(error):
+        return 0
+    e = (error or "").lower()
+    if any(p in e for p in ("403", "forbidden", "bloqueó")):
+        return 1
+    return REINTENTOS_MAX
 
 
 def _log_servidor(msg):
@@ -711,15 +725,16 @@ def _tick_reintentos():
                 continue
             if not _es_reintentable(getattr(t, "error", "")):
                 continue
+            max_r = _max_reintentos_error(getattr(t, "error", ""))
             n = getattr(t, "_reintentos_auto", 0)
-            if n >= REINTENTOS_MAX:
+            if n >= max_r:
                 continue
             prox = getattr(t, "_proximo_reintento", 0) or 0
             if prox and prox > ahora:
                 continue   # todavía en el backoff
-            candidatas.append((t, n))
+            candidatas.append((t, n, max_r))
     reintentados = []
-    for t, n in candidatas:
+    for t, n, max_r in candidatas:
         try:
             if t.estado != "error":
                 continue   # pudo cambiar (cancelada/manual) mientras tanto
@@ -734,7 +749,7 @@ def _tick_reintentos():
             t._reintentos_auto = n + 1
             t._proximo_reintento = ahora + espera
             _log_servidor("reintento %d/%d de %s en %ds"
-                          % (n + 1, REINTENTOS_MAX,
+                          % (n + 1, max_r,
                              getattr(t, "id", "?"), espera))
             t.reintentar()
             _guardar_cola()
@@ -1735,8 +1750,25 @@ def _auto_encolar_zona(url, resultado):
                 urls.append(u)
     if not urls:
         return resultado
+    # Evitar auto-encolar enlaces ya caídos (p. ej. 403/404 de MediaFire)
+    detalles = {}
+    if len(urls) <= 12:
+        try:
+            detalles = _verificar_enlaces_detalle(urls)
+        except Exception:
+            detalles = {}
+    vivas = [u for u in urls if (detalles.get(u) or {}).get("estado") != "caido"]
+    caidas = len(urls) - len(vivas)
+    if caidas:
+        resultado["enlaces_caidos_omitidos"] = caidas
+        _log_servidor("auto-encolado ZonaLeros omitió %d enlace(s) caído(s) de %s" % (caidas, url))
+    if detalles:
+        resultado["verificacion"] = _resumir_verificacion(detalles)
+    if not vivas:
+        resultado["auto_encolados"] = 0
+        return resultado
     try:
-        encolados = _encolar_lote(urls, 8, origen="zonaleros")
+        encolados = _encolar_lote(vivas, 8, origen="zonaleros")
     except Exception as e:
         _log_servidor("auto-encolado ZonaLeros falló: %s" % e)
         return resultado
@@ -1970,10 +2002,51 @@ _UA_VERIF = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
              "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
 
 
-def _verificar_un_enlace(url):
-    """Clasifica un enlace de descarga: 'activo', 'caido', 'navegador'
-    (responde pero exige navegador real: no se puede confirmar sin Chrome)
-    o 'error'. Sin abrir Chrome: peticiones ligeras con timeout corto."""
+def _probar_url_directa(url, cookies=None):
+    """Sonda ligera HEAD (o GET Range 0-0) sobre una URL directa de descarga."""
+    headers = {"User-Agent": _UA_VERIF}
+    if cookies:
+        headers["Cookie"] = cookies
+    req = urllib.request.Request(url, method="HEAD", headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            cod = r.getcode()
+            if cod < 400:
+                return {"estado": "activo", "motivo": ""}
+            if cod == 403:
+                return {"estado": "caido", "motivo": "HTTP 403 (bloqueado o caído)"}
+            return {"estado": "caido", "motivo": "HTTP %d" % cod}
+    except urllib.error.HTTPError as e:
+        if e.code in (404, 410, 451):
+            return {"estado": "caido", "motivo": "HTTP %d (no disponible)" % e.code}
+        if e.code == 403:
+            return {"estado": "caido", "motivo": "HTTP 403 (bloqueado o caído)"}
+        if e.code != 405:
+            return {"estado": "caido", "motivo": "HTTP %d" % e.code}
+    except Exception:
+        pass
+    headers_get = dict(headers)
+    headers_get["Range"] = "bytes=0-0"
+    req2 = urllib.request.Request(url, headers=headers_get)
+    try:
+        with urllib.request.urlopen(req2, timeout=10) as r:
+            cod = r.getcode()
+            if cod < 400:
+                return {"estado": "activo", "motivo": ""}
+            return {"estado": "caido", "motivo": "HTTP %d" % cod}
+    except urllib.error.HTTPError as e:
+        if e.code == 403:
+            return {"estado": "caido", "motivo": "HTTP 403 (bloqueado o caído)"}
+        if e.code in (404, 410, 451):
+            return {"estado": "caido", "motivo": "HTTP %d (no disponible)" % e.code}
+        return {"estado": "caido", "motivo": "HTTP %d" % e.code}
+    except Exception as e:
+        return {"estado": "error", "motivo": str(e)[:100]}
+
+
+def _verificar_un_enlace_detalle(url):
+    """Clasifica un enlace de descarga y devuelve {'estado', 'motivo'}.
+    Estados: 'activo' | 'caido' | 'navegador' | 'error'."""
     host = (urllib.parse.urlparse(url).hostname or "").lower()
     try:
         # Mega: la página responde 200 siempre (SPA); se comprueba la API
@@ -1983,10 +2056,10 @@ def _verificar_un_enlace(url):
                 try:
                     r = mega._api([{"a": "g", "g": 1, "p": m.group(1)}])
                     if isinstance(r, list) and r and isinstance(r[0], dict):
-                        return "activo"
-                except Exception:
-                    pass
-            return "caido"
+                        return {"estado": "activo", "motivo": ""}
+                except Exception as e:
+                    return {"estado": "caido", "motivo": str(e)[:100] or "archivo no disponible en Mega"}
+            return {"estado": "caido", "motivo": "archivo eliminado o enlace inválido en Mega"}
         # Gofile: API pública
         if "gofile.io" in host:
             m = re.search(r"gofile\.io/d/([A-Za-z0-9]+)", url)
@@ -1999,61 +2072,119 @@ def _verificar_un_enlace(url):
                         d = json.loads(r.read().decode("utf-8", "replace"))
                     ok = (d.get("status") == "ok"
                           and bool(d.get("data", {}).get("contents")))
-                    return "activo" if ok else "caido"
-                except Exception:
-                    return "caido"
-        # MediaFire y 1fichier: responden 200 aunque el archivo no exista;
-        # se busca en el HTML la señal de archivo borrado/eliminado
+                    return ({"estado": "activo", "motivo": ""} if ok
+                            else {"estado": "caido", "motivo": "contenido eliminado o privado en GoFile"})
+                except Exception as e:
+                    return {"estado": "caido", "motivo": str(e)[:100]}
+        # MediaFire y 1Fichier: intentar resolver el enlace real primero para
+        # detectar HTTP 403/404 directo; si hosters.resolver() devuelve None,
+        # caer a revisión HTML con señales precisas (evita falsos positivos).
         if "mediafire.com" in host or "1fichier.com" in host:
             try:
-                req = urllib.request.Request(url,
-                                             headers={"User-Agent": _UA_VERIF})
+                resuelto = hosters.resolver(url)
+            except Exception as e:
+                resuelto = {"error": str(e)}
+            if isinstance(resuelto, dict):
+                if resuelto.get("error"):
+                    err_txt = str(resuelto["error"])
+                    baja = err_txt.lower()
+                    if any(k in baja for k in ("404", "410", "451", "403", "forbidden",
+                                               "bloqueó", "no disponible", "eliminad",
+                                               "deleted", "missing", "private", "not found")):
+                        return {"estado": "caido", "motivo": err_txt[:120]}
+                    return {"estado": "navegador", "motivo": err_txt[:120]}
+                if resuelto.get("url"):
+                    return _probar_url_directa(resuelto["url"], cookies=resuelto.get("cookies"))
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": _UA_VERIF})
                 with urllib.request.urlopen(req, timeout=12) as r:
                     body = r.read(60000).decode("utf-8", "replace").lower()
-                senales = ("not found", "no longer available", "deleted",
-                           "removed", "suppressed", "no se ha encontrado",
-                           "archivo no disponible", "file has been")
+                senales = (
+                    "something appears to be missing",
+                    "invalid or deleted file",
+                    "this file is currently set to private",
+                    "file has been removed",
+                    "file was deleted",
+                    "has been suppressed",
+                    "no longer available",
+                    "no se ha encontrado",
+                    "archivo no disponible",
+                    "archivo eliminado",
+                )
                 for s in senales:
                     if s in body:
-                        return "caido"
-                return "activo"
+                        return {"estado": "caido", "motivo": "señal de archivo eliminado (%s)" % s}
+                return {"estado": "activo", "motivo": ""}
             except urllib.error.HTTPError as e:
-                return ("caido" if e.code in (404, 410, 451)
-                        else "navegador" if e.code == 403 else "caido")
-            except Exception:
-                return "caido"
-        # resto: HEAD con timeout (los servidores que exigen navegador
-        # devuelven 403 a un cliente normal: no es que esté caído)
+                if e.code in (404, 410, 451):
+                    return {"estado": "caido", "motivo": "HTTP %d (archivo no disponible)" % e.code}
+                if e.code == 403:
+                    return {"estado": "navegador", "motivo": "HTTP 403 (requiere navegador)"}
+                return {"estado": "caido", "motivo": "HTTP %d" % e.code}
+            except Exception as e:
+                return {"estado": "error", "motivo": str(e)[:100]}
+        # resto: HEAD con timeout (y GET Range 0-0 de respaldo)
         req = urllib.request.Request(url, method="HEAD",
                                      headers={"User-Agent": _UA_VERIF})
         try:
             with urllib.request.urlopen(req, timeout=12) as r:
                 cod = r.getcode()
-                return ("activo" if cod < 400
-                        else "navegador" if cod == 403 else "caido")
+                if cod < 400:
+                    return {"estado": "activo", "motivo": ""}
+                return ({"estado": "navegador", "motivo": "HTTP 403 (requiere navegador)"}
+                        if cod == 403 else {"estado": "caido", "motivo": "HTTP %d" % cod})
         except urllib.error.HTTPError as e:
-            return ("navegador" if e.code == 403
-                    else "caido" if e.code in (404, 410, 451) else "caido")
+            if e.code == 403:
+                return {"estado": "navegador", "motivo": "HTTP 403 (requiere navegador)"}
+            return {"estado": "caido", "motivo": "HTTP %d" % e.code}
         except Exception:
-            # sin soporte HEAD: probar GET de un rango de 1 byte
             req2 = urllib.request.Request(
                 url, headers={"User-Agent": _UA_VERIF, "Range": "bytes=0-0"})
             try:
                 with urllib.request.urlopen(req2, timeout=12) as r:
-                    return "activo" if r.getcode() < 400 else "caido"
+                    cod = r.getcode()
+                    return ({"estado": "activo", "motivo": ""} if cod < 400
+                            else {"estado": "caido", "motivo": "HTTP %d" % cod})
             except urllib.error.HTTPError as e:
-                return "navegador" if e.code == 403 else "caido"
-            except Exception:
-                return "caido"
-    except Exception:
-        return "error"
+                if e.code == 403:
+                    return {"estado": "navegador", "motivo": "HTTP 403 (requiere navegador)"}
+                return {"estado": "caido", "motivo": "HTTP %d" % e.code}
+            except Exception as e:
+                return {"estado": "error", "motivo": str(e)[:100]}
+    except Exception as e:
+        return {"estado": "error", "motivo": str(e)[:100]}
+
+
+def _verificar_un_enlace(url):
+    """Compatibilidad: devuelve solo el estado string."""
+    return _verificar_un_enlace_detalle(url)["estado"]
+
+
+def _verificar_enlaces_detalle(urls):
+    """Verifica varias URLs en paralelo. Devuelve {url: {'estado', 'motivo'}}."""
+    with _futuros.ThreadPoolExecutor(max_workers=8) as ex:
+        detalles = list(ex.map(_verificar_un_enlace_detalle, urls))
+    return dict(zip(urls, detalles))
+
+
+def _resumir_verificacion(detalles):
+    resultados = {u: d.get("estado", "error") for u, d in (detalles or {}).items()}
+    resumen = {"activos": 0, "caidos": 0, "navegador": 0, "error": 0}
+    for est in resultados.values():
+        if est == "activo":
+            resumen["activos"] += 1
+        elif est == "caido":
+            resumen["caidos"] += 1
+        elif est == "navegador":
+            resumen["navegador"] += 1
+        else:
+            resumen["error"] += 1
+    return {"resultados": resultados, "detalles": detalles or {}, "resumen": resumen}
 
 
 def _verificar_enlaces(urls):
     """Verifica varias URLs en paralelo. Devuelve {url: estado}."""
-    with _futuros.ThreadPoolExecutor(max_workers=8) as ex:
-        estados = list(ex.map(_verificar_un_enlace, urls))
-    return dict(zip(urls, estados))
+    return {u: d["estado"] for u, d in _verificar_enlaces_detalle(urls).items()}
 
 
 class _TrabajoYtdlp:
@@ -3108,7 +3239,7 @@ class Gestor:
                 # mostrar "reintento automático en Xs"
                 p["reintentos_auto"] = getattr(t, "_reintentos_auto", 0)
                 p["proximo_reintento"] = getattr(t, "_proximo_reintento", 0)
-                p["reintentos_max"] = REINTENTOS_MAX
+                p["reintentos_max"] = _max_reintentos_error(p.get("error"))
                 lista.append(p)
         # persiste nombres corregidos FUERA del lock: progreso() marcó
         # _nombre_corregido en tareas completadas con nombre genérico
@@ -3997,7 +4128,8 @@ class Manejador(BaseHTTPRequestHandler):
             if not urls:
                 self._json({"error": "no hay enlaces para verificar"}, 400)
                 return
-            self._json({"resultados": _verificar_enlaces(urls)})
+            detalles = _verificar_enlaces_detalle(urls)
+            self._json(_resumir_verificacion(detalles))
         elif ruta == "/api/lote":
             urls = datos.get("urls") or []
             if isinstance(urls, str):

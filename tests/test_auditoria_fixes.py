@@ -231,6 +231,34 @@ class TestServidorFixes(unittest.TestCase):
         import zonaleros_copia
         self.assertIn("1800", inspect.getsource(zonaleros_copia.limpiar_chrome_huerfanos))
 
+    def test_max_reintentos_error_y_verificador_403(self):
+        self.assertEqual(servidor._max_reintentos_error("HTTP Error 404: Not Found"), 0)
+        self.assertEqual(servidor._max_reintentos_error("sin rangos: HTTP Error 403: Forbidden"), 1)
+        self.assertEqual(servidor._max_reintentos_error("Connection timed out"), servidor.REINTENTOS_MAX)
+
+        orig_res = servidor.hosters.resolver
+        orig_prob = servidor._probar_url_directa
+        try:
+            servidor.hosters.resolver = lambda u: {"url": "https://cdn.ejemplo/archivo.rar"}
+            servidor._probar_url_directa = lambda u, cookies=None: {"estado": "caido", "motivo": "HTTP 403 (bloqueado o caído)"}
+            d = servidor._verificar_un_enlace_detalle("https://www.mediafire.com/file/abc/archivo.rar/file")
+            self.assertEqual(d["estado"], "caido")
+            self.assertIn("403", d["motivo"])
+
+            servidor._probar_url_directa = lambda u, cookies=None: {"estado": "activo", "motivo": ""}
+            d_ok = servidor._verificar_un_enlace_detalle("https://www.mediafire.com/file/abc/archivo.rar/file")
+            self.assertEqual(d_ok["estado"], "activo")
+        finally:
+            servidor.hosters.resolver = orig_res
+            servidor._probar_url_directa = orig_prob
+
+        res = servidor._resumir_verificacion({
+            "https://a": {"estado": "activo", "motivo": ""},
+            "https://b": {"estado": "caido", "motivo": "HTTP 403"},
+        })
+        self.assertEqual(res["resumen"]["activos"], 1)
+        self.assertEqual(res["resumen"]["caidos"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
