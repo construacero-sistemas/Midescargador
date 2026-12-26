@@ -633,6 +633,33 @@ def _url_real(entrada):
     return href
 
 
+_SUBSTR_NO_DESCARGA = (
+    "zpaste.", "zona-leros", "cloudflare", "zshorte", "anomizador",
+    "traffmovie", "ggpicky", "instant-gaming",
+)
+_DOMINIOS_NO_DESCARGA = (
+    "facebook.com", "fb.com", "twitter.com", "x.com", "instagram.com",
+    "youtube.com", "youtu.be", "tiktok.com", "discord.gg", "discord.com",
+    "reddit.com", "pinterest.com", "linkedin.com", "whatsapp.com",
+    "paypal.com", "patreon.com", "ko-fi.com", "buymeacoffee.com",
+    "plus.google.com", "t.me",
+)
+
+
+def _es_url_paste_valida(url):
+    """True si la URL extraída de zPaste puede ser un enlace de descarga y no
+    un enlace interno, acortador o icono social/de pie de página."""
+    if not url or not re.match(r"^https?://", url, re.I):
+        return False
+    baja = url.lower()
+    if any(s in baja for s in _SUBSTR_NO_DESCARGA):
+        return False
+    host = (urllib.parse.urlparse(url).hostname or "").lower()
+    if not host:
+        return False
+    return not any(host == d or host.endswith("." + d) for d in _DOMINIOS_NO_DESCARGA)
+
+
 def _leer_enlaces_paste(cdp):
     """Tras resolver la verificación, lee los enlaces de descarga visibles
     junto con su etiqueta (el texto del enlace suele decir 'Parte 1' o el
@@ -640,11 +667,18 @@ def _leer_enlaces_paste(cdp):
     enlaces que van por el acortador zshorte.net a su URL real.
     Devuelve [{"url", "texto"}] sin duplicados."""
     expr = r'''(() => {
-        const malos = /zpaste\.net|zona-leros|cloudflare|traffmovie|ggpicky|instant-gaming|plus\.google|t\.me|javascript/i;
+        const malos = /zpaste\.|zona-leros|cloudflare|traffmovie|ggpicky|instant-gaming|plus\.google|t\.me|javascript/i;
+        const sociales = ['facebook.com','fb.com','twitter.com','x.com','instagram.com','youtube.com','youtu.be','tiktok.com','discord.gg','discord.com','reddit.com','pinterest.com','linkedin.com','whatsapp.com','paypal.com','patreon.com','ko-fi.com','buymeacoffee.com'];
+        const esSocial = (u) => {
+            try {
+                const h = new URL(u).hostname.toLowerCase();
+                return sociales.some(d => h === d || h.endsWith('.' + d));
+            } catch (_) { return true; }
+        };
         const vistos = new Map();
         for (const a of document.querySelectorAll('a[href]')) {
             const u = a.href;
-            if (!/^https?:\/\//.test(u) || malos.test(u)) continue;
+            if (!/^https?:\/\//.test(u) || malos.test(u) || esSocial(u)) continue;
             if (vistos.has(u)) continue;
             const t = (a.innerText || a.title || '').trim().replace(/\s+/g, ' ');
             if (t || !vistos.has(u)) vistos.set(u, t);   // prefiere texto no vacío
@@ -657,10 +691,7 @@ def _leer_enlaces_paste(cdp):
     for e in anclas:
         # el JS devuelve {url, texto}; _url_real espera {h, t}
         u = _url_real({"h": e.get("url") or "", "t": e.get("texto") or ""})
-        if not re.match(r"^https?://", u):
-            continue
-        # nada de zpaste ni del acortador: solo el destino final
-        if re.search(r"zpaste\.net|zona-leros|cloudflare|zshorte|anomizador", u):
+        if not _es_url_paste_valida(u):
             continue
         if u in vistos:
             continue
@@ -670,7 +701,7 @@ def _leer_enlaces_paste(cdp):
     if not reales:
         cuerpo = cdp.eval("document.body.innerText") or ""
         for u in re.findall(r"https?://[^\s\"'<>]+", cuerpo):
-            if re.search(r"zpaste\.net|zona-leros|cloudflare|zshorte|anomizador", u):
+            if not _es_url_paste_valida(u):
                 continue
             if u in vistos:
                 continue
@@ -1075,6 +1106,29 @@ HOSTERES_CONOCIDOS = ("MediaFire", "Mega", "GoFile", "Rootz",
 # UI): si nadie configuró una prioridad, la descarga automática prefiere
 # MediaFire y después Rootz; el resto mantiene el orden de llegada.
 RECOMENDADOS_DEFECTO = ("MediaFire", "Rootz")
+
+
+def _hoster_para_boton(servidor, enlaces):
+    """Normaliza el campo 'hoster' de un botón de película/juego a partir de
+    sus URLs reales (o, si no hay URLs reconocidas, del texto del botón)."""
+    conocidos = set(HOSTERES_CONOCIDOS)
+    for e in (enlaces or []):
+        u = e.get("url") if isinstance(e, dict) else e
+        if not u:
+            continue
+        h = _nombre_hoster_url(u)
+        if h in conocidos:
+            return h
+    s = (servidor or "").strip()
+    baja = s.lower()
+    # megaup ANTES que mega
+    for frag, nombre in (("mediafire", "MediaFire"), ("megaup", "MegaUp"),
+                         ("mega", "Mega"), ("gofile", "GoFile"),
+                         ("rootz", "Rootz"), ("1fichier", "1Fichier"),
+                         ("fireload", "Fireload"), ("onedrive", "OneDrive")):
+        if frag in baja:
+            return nombre
+    return s or "Servidor por confirmar"
 
 
 def _hoster_para_grupo(urls_finales, label, n_opciones, opcion,
@@ -1596,6 +1650,8 @@ def extraer(url, on_progreso=None, hosters_permitidos=None, episodios_permitidos
             if clasificado is None:
                 break   # se acabó el presupuesto: entregamos lo extraído
             clasificado["servidor"] = servidor
+            clasificado["hoster"] = _hoster_para_boton(
+                servidor, clasificado.get("enlaces"))
             servidores.append(clasificado)
         _anadir_pesos(servidores)
         return {"servidores": servidores,

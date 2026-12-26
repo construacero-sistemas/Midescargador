@@ -201,6 +201,25 @@ class TestServidorFixes(unittest.TestCase):
         self.assertEqual(filtrado["servidores_ocultos"], ["Mega", "1Fichier"])
         self.assertEqual(len(orig["servidores"]), 2)
 
+    def test_zonaleros_filtra_redes_sociales_y_normaliza_hoster(self):
+        import zonaleros_copia
+        self.assertFalse(zonaleros_copia._es_url_paste_valida(
+            "https://www.facebook.com/ZPastenet-100976991408752/"))
+        self.assertFalse(zonaleros_copia._es_url_paste_valida("https://x.com/alguien"))
+        self.assertFalse(zonaleros_copia._es_url_paste_valida("https://twitter.com/alguien"))
+        self.assertFalse(zonaleros_copia._es_url_paste_valida("https://instagram.com/alguien"))
+        self.assertFalse(zonaleros_copia._es_url_paste_valida("https://discord.gg/abc"))
+        self.assertFalse(zonaleros_copia._es_url_paste_valida("https://zpaste.net/p/123"))
+        self.assertTrue(zonaleros_copia._es_url_paste_valida("https://www.mediafire.com/file/abc/peli.rar/file"))
+        self.assertTrue(zonaleros_copia._es_url_paste_valida("https://mega.nz/file/abc"))
+        self.assertTrue(zonaleros_copia._es_url_paste_valida("https://dropbox.com/s/abc"))
+
+        self.assertEqual(zonaleros_copia._hoster_para_boton("MEDIAFIRE", []), "MediaFire")
+        self.assertEqual(zonaleros_copia._hoster_para_boton("MEGAUP", []), "MegaUp")
+        self.assertEqual(zonaleros_copia._hoster_para_boton(
+            "DESCARGA", [{"url": "https://1fichier.com/?abc"}]), "1Fichier")
+        self.assertEqual(zonaleros_copia._hoster_para_boton("ONEDRIVE", []), "OneDrive")
+
 
 if __name__ == "__main__":
     unittest.main()
